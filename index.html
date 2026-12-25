@@ -28,7 +28,7 @@
   header .garis-emas{width:min(240px,60vw);height:2px;margin:18px auto 0;background:linear-gradient(90deg,transparent,var(--emas-terang),transparent)}
   header .tempat{margin-top:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:clamp(.85rem,3.6vw,.98rem)}
   header .tanggal{margin-top:6px;font-size:.88rem;color:var(--emas-terang);font-weight:600}
-  main{width:100%;max-width:760px;margin:0 auto;padding:16px calc(14px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+  main{width:100%;max-width:760px;margin:0 auto;padding:16px calc(14px + env(safe-area-inset-right)) calc(118px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
   .angka{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
   .angka .kotak{background:var(--kartu);border:1px solid var(--garis);border-top:4px solid var(--emas);background:linear-gradient(180deg,#fffdf4,#fff);border-radius:var(--radius);padding:14px 4px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05);min-width:0}
   .angka .nilai{font-size:clamp(1.7rem,9vw,2.4rem);font-weight:800;line-height:1;color:var(--hijau-gelap);font-variant-numeric:tabular-nums}
@@ -106,6 +106,12 @@
   #btnToggleSertifikat{min-height:60px;font-size:1.05rem}
   #btnToggleSertifikat.tertutup{background:var(--merah)}
   .status-sertifikat{font-weight:700;margin:10px 0 0}
+
+  .nav-bawah{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:linear-gradient(180deg,var(--hijau-gelap),var(--hijau-pekat));border-top:3px solid var(--emas);box-shadow:0 -4px 18px rgba(0,0,0,.28);padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
+  .nav-bawah button{flex:1 1 0;width:auto;min-height:58px;margin:0;padding:6px 2px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.8rem;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .nav-bawah button .ikon{font-size:1.35rem;line-height:1}
+  .nav-bawah button.aktif{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;box-shadow:inset 0 0 0 1px rgba(35,26,0,.25)}
+  .nav-bawah button:focus-visible{outline:3px solid var(--emas-terang);outline-offset:-3px}
   @media (min-width:560px){
     main{padding-top:22px}
     .angka{gap:12px}
@@ -125,7 +131,7 @@
   }
   @media print{
     body{background:#fff}
-    header,main{display:none}
+    header,main,.nav-bawah{display:none}
     #laporanCetak{display:block;color:#000;font-size:12px}
     body.cetak-sertifikat #laporanCetak{display:none}
     body.cetak-sertifikat #sertifikatCetak{display:block}
@@ -163,6 +169,7 @@
   <div class="pesan" id="pesan"></div>
 
 
+  <div class="panel-tab" id="panelTabAbsensi" data-panel="absensi">
   <section class="angka">
     <div class="kotak"><div class="nilai" id="angkaSudah">–</div><div class="label">Sudah Absensi</div></div>
     <div class="kotak"><div class="nilai" id="angkaBelum">–</div><div class="label">Belum Absensi</div></div>
@@ -197,25 +204,6 @@
   </section>
 
 
-  <section class="kartu" id="kartuBahan">
-    <h2>📥 Download Bahan</h2>
-    <p style="color:var(--redup);margin-top:0">Bahan materi (PDF / PowerPoint / Excel / Word) dapat diunduh langsung oleh peserta, tanpa login.</p>
-    <div id="daftarBahan"><p style="color:var(--redup)">Memuat…</p></div>
-  </section>
-
-  <section class="kartu" id="kartuSertifikat">
-    <h2>🎓 Generator Sertifikat</h2>
-    <p style="color:var(--redup);margin-top:0" id="infoSertifikat">Memuat…</p>
-    <label for="sertCari">Cari nama Anda (hanya yang sudah absensi)</label>
-    <input type="search" id="sertCari" placeholder="Ketik nama…" autocomplete="off">
-    <label for="sertUnit">Unit</label>
-    <select id="sertUnit"><option value="">Semua unit</option></select>
-    <div id="hasilSertifikat"></div>
-    <canvas id="kanvasSertifikat"></canvas>
-    <button type="button" id="btnUnduhSertifikat" class="sembunyi">⬇ Unduh Sertifikat (PNG)</button>
-    <button type="button" id="btnPrintSertifikat" class="abu sembunyi">🖨 Print Sertifikat</button>
-  </section>
-
   <section class="kartu">
     <h2>Daftar Kehadiran Hari Ini</h2>
     <div class="tab">
@@ -232,11 +220,6 @@
       <button type="button" id="btnPrint">🖨 Print Laporan Kehadiran</button>
       <div id="hasilRekap" style="margin-top:12px"></div>
     </div>
-  </section>
-
-  <section class="kartu">
-    <h2>Pengumuman</h2>
-    <div id="daftarPengumuman"><p style="color:var(--redup)">Memuat…</p></div>
   </section>
 
   <section class="kartu" id="kartuAdmin">
@@ -297,7 +280,38 @@
       <button type="button" id="btnLogout" class="abu">Keluar Admin</button>
     </div>
   </section>
+  </div>
+  <section class="kartu panel-tab sembunyi" id="kartuBahan" data-panel="bahan">
+    <h2>📥 Download Bahan</h2>
+    <p style="color:var(--redup);margin-top:0">Bahan materi (PDF / PowerPoint / Excel / Word) dapat diunduh langsung oleh peserta, tanpa login.</p>
+    <div id="daftarBahan"><p style="color:var(--redup)">Memuat…</p></div>
+  </section>
+
+  <section class="kartu panel-tab sembunyi" id="kartuSertifikat" data-panel="sertifikat">
+    <h2>🎓 Generator Sertifikat</h2>
+    <p style="color:var(--redup);margin-top:0" id="infoSertifikat">Memuat…</p>
+    <label for="sertCari">Cari nama Anda (hanya yang sudah absensi)</label>
+    <input type="search" id="sertCari" placeholder="Ketik nama…" autocomplete="off">
+    <label for="sertUnit">Unit</label>
+    <select id="sertUnit"><option value="">Semua unit</option></select>
+    <div id="hasilSertifikat"></div>
+    <canvas id="kanvasSertifikat"></canvas>
+    <button type="button" id="btnUnduhSertifikat" class="sembunyi">⬇ Unduh Sertifikat (PNG)</button>
+    <button type="button" id="btnPrintSertifikat" class="abu sembunyi">🖨 Print Sertifikat</button>
+  </section>
+
+  <section class="kartu panel-tab sembunyi" id="kartuPengumuman" data-panel="pengumuman">
+    <h2>Pengumuman</h2>
+    <div id="daftarPengumuman"><p style="color:var(--redup)">Memuat…</p></div>
+  </section>
+
 </main>
+<nav class="nav-bawah" aria-label="Menu utama">
+  <button type="button" class="aktif" data-tab="absensi" aria-current="page"><span class="ikon">🏠</span>Absensi</button>
+  <button type="button" data-tab="bahan"><span class="ikon">📥</span>Bahan</button>
+  <button type="button" data-tab="sertifikat"><span class="ikon">🎓</span>Sertifikat</button>
+  <button type="button" data-tab="pengumuman"><span class="ikon">📢</span>Pengumuman</button>
+</nav>
 <div id="laporanCetak"></div>
 <div id="sertifikatCetak"></div>
 <div id="posterCetak"></div>
@@ -682,11 +696,11 @@
   $('btnLogin').onclick = function(){
     var t = $('tokenAdmin').value.trim(); if (!t) return;
     apiPost({action:'admin_login', token:t}).then(function(d){
-      if (d.ok) { token = t; sessionStorage.setItem('tokenAdmin', t); pesan('Login admin berhasil.', true); $('tokenAdmin').value = ''; render(); }
+      if (d.ok) { token = t; sessionStorage.setItem('tokenAdmin', t); pesan('Login admin berhasil.', true); $('tokenAdmin').value = ''; render(); tampilTab('absensi'); $('kartuAdmin').scrollIntoView(); }
       else pesan('Token admin salah.', false);
     });
   };
-  $('btnLogout').onclick = function(){ token = ''; sessionStorage.removeItem('tokenAdmin'); render(); };
+  $('btnLogout').onclick = function(){ token = ''; sessionStorage.removeItem('tokenAdmin'); render(); tampilTab('absensi'); };
   $('btnReset').onclick = function(){
     if (confirm('Reset semua absensi hari ini?')) aksiAdmin({action:'reset_hari'});
   };
@@ -915,6 +929,23 @@
       document.body.className = '';
     }, 300);
   };
+
+
+  // ---- Tab bawah: Absensi | Bahan | Sertifikat | Pengumuman ----
+  function tampilTab(nama){
+    Array.prototype.forEach.call(document.querySelectorAll('.panel-tab'), function(p){
+      p.classList.toggle('sembunyi', p.getAttribute('data-panel') !== nama);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-bawah button'), function(b){
+      var aktif = b.getAttribute('data-tab') === nama;
+      b.classList.toggle('aktif', aktif);
+      if (aktif) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.nav-bawah button'), function(b){
+    b.onclick = function(){ tampilTab(b.getAttribute('data-tab')); };
+  });
 
   setInterval(renderBannerAbsensi, 1000);
   muat();
