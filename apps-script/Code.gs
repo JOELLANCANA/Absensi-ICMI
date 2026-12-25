@@ -147,9 +147,40 @@ function doPost(e) {
       return json_({ ok:true });
     }
     if (a === 'bahan_hapus') return json_(hapusBaris_('Bahan', body.id));
+    if (a === 'uploadBahan') return json_(uploadBahan_(body));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { lock.releaseLock(); }
+}
+// Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
+// bagikan anyone-with-link (reader), catat URL download ke sheet Bahan.
+function uploadBahan_(body) {
+  var nama = String(body.nama_file || '').trim();
+  var jenis = String(body.jenis || '').trim();
+  var mime = String(body.mime || 'application/octet-stream');
+  var b64 = String(body.data_base64 || '');
+  if (!nama || !b64) return { ok:false, error:'File bahan kosong' };
+  var ext = (nama.split('.').pop() || '').toLowerCase();
+  var jenisDariExt = { pdf:'PDF', ppt:'PowerPoint', pptx:'PowerPoint',
+    xls:'Excel', xlsx:'Excel', doc:'Word', docx:'Word' };
+  if (!jenisDariExt[ext]) return { ok:false, error:'Jenis file tidak didukung. Hanya PDF, PowerPoint, Excel, atau Word.' };
+  if (!jenis) jenis = jenisDariExt[ext];
+  var MAKS = 20 * 1024 * 1024; // 20 MB
+  var perkiraan = Math.floor(b64.length * 3 / 4);
+  if (perkiraan > MAKS) return { ok:false, error:'File terlalu besar (maksimal 20 MB).' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(b64); }
+  catch (e) { return { ok:false, error:'Data file tidak valid' }; }
+  if (bytes.length > MAKS) return { ok:false, error:'File terlalu besar (maksimal 20 MB).' };
+  var folder = null, folders = DriveApp.getFoldersByName('ICMI MUBES');
+  if (folders.hasNext()) folder = folders.next();
+  else folder = DriveApp.createFolder('ICMI MUBES');
+  var blob = Utilities.newBlob(bytes, mime, nama);
+  var file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  var url = 'https://drive.google.com/uc?export=download&id=' + file.getId();
+  sheet_('Bahan').appendRow([Date.now(), nama, jenis, url, hariIni_()]);
+  return { ok:true, url:url, nama_file:nama, jenis:jenis };
 }
 function hapusBaris_(namaSheet, id) {
   var sh = sheet_(namaSheet), v = sh.getDataRange().getValues();

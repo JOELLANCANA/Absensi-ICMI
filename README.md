@@ -61,8 +61,14 @@ git push
   Bahan** tanpa login.
 - **Admin:** bagian Admin → masukkan token (`ADMIN_TOKEN`) → dashboard:
   ringkasan, batalkan/reset absensi, tambah/ubah/hapus pengumuman,
-  tambah bahan (nama file, jenis PDF/PowerPoint/Excel/Word, tautan
-  file Google Drive/URL publik) dan hapus bahan.
+  dan bahan dengan dua cara: **Upload File** (PDF/PowerPoint/Excel/
+  Word, maks 20 MB — tersimpan otomatis di Google Drive folder
+  **ICMI MUBES**, dibagikan anyone-with-link) atau **Tambah via Link**
+  (nama file, jenis, tautan Google Drive/URL publik), serta hapus bahan.
+- **Penting setelah update Code.gs:** deploy ulang Apps Script versi
+  baru agar upload aktif — **Deploy → Manage deployments → Edit
+  (pensil) → Version: New version → Deploy** (URL `/exec` tetap sama),
+  dan izinkan akses **Google Drive** saat diminta.
 - **Rekap:** tab Rekap → pilih tanggal → lihat / unduh CSV.
 
 ## Struktur folder

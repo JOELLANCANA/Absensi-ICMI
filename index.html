@@ -129,11 +129,17 @@
       <button type="button" id="btnPgTambah">Tambah Pengumuman</button>
       <div id="adminPengumuman" style="margin-top:12px"></div>
       <h3 style="margin:20px 0 4px">Bahan (PDF / PowerPoint / Excel / Word)</h3>
+      <p style="color:var(--redup);margin:4px 0 0"><b>Cara 1 — Upload File</b> (tersimpan di Google Drive folder ICMI MUBES, maks 20 MB)</p>
+      <label>Pilih file</label>
+      <input type="file" id="bhFile" accept=".pdf,.ppt,.pptx,.xls,.xlsx,.doc,.docx">
+      <button type="button" id="btnBhUpload">⬆ Upload Bahan</button>
+      <p id="statusUpload" style="color:var(--redup);margin:8px 0 0"></p>
+      <p style="color:var(--redup);margin:16px 0 0"><b>Cara 2 — Tambah via Link</b></p>
       <label>Nama file</label><input id="bhNama" placeholder="mis. Materi Rapat.pdf">
       <label>Jenis</label>
       <select id="bhJenis"><option>PDF</option><option>PowerPoint</option><option>Excel</option><option>Word</option></select>
       <label>Tautan file (Google Drive / URL publik)</label><input id="bhUrl" placeholder="https://…">
-      <button type="button" id="btnBhTambah">Tambah Bahan</button>
+      <button type="button" id="btnBhTambah">Tambah Bahan via Link</button>
       <div id="adminBahan" style="margin-top:12px"></div>
       <button type="button" id="btnLogout" class="abu">Keluar Admin</button>
     </div>
@@ -341,6 +347,32 @@
   $('btnPgTambah').onclick = function(){
     aksiAdmin({action:'pengumuman_tambah', judul:$('pgJudul').value, isi:$('pgIsi').value})
       .then(function(){ $('pgJudul').value = ''; $('pgIsi').value = ''; });
+  };
+  $('btnBhUpload').onclick = function(){
+    if (!token) return;
+    var f = $('bhFile').files[0];
+    var status = $('statusUpload');
+    if (!f) { status.textContent = 'Pilih file dulu.'; return; }
+    if (f.size > 20 * 1024 * 1024) { status.textContent = 'File terlalu besar (maksimal 20 MB).'; return; }
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    var jenisDariExt = { pdf:'PDF', ppt:'PowerPoint', pptx:'PowerPoint', xls:'Excel', xlsx:'Excel', doc:'Word', docx:'Word' };
+    if (!jenisDariExt[ext]) { status.textContent = 'Jenis file tidak didukung. Hanya PDF, PowerPoint, Excel, atau Word.'; return; }
+    var btn = $('btnBhUpload'); btn.disabled = true;
+    status.textContent = 'Mengunggah ' + f.name + '…';
+    var reader = new FileReader();
+    reader.onerror = function(){ btn.disabled = false; status.textContent = 'Gagal membaca file.'; };
+    reader.onload = function(){
+      var b64 = String(reader.result).split(',')[1] || '';
+      apiPost({ action:'uploadBahan', token:token, nama_file:f.name, jenis:jenisDariExt[ext],
+                mime:f.type || 'application/octet-stream', data_base64:b64 })
+        .then(function(d){
+          btn.disabled = false;
+          if (d.ok) { status.textContent = 'Upload berhasil: ' + f.name; $('bhFile').value = ''; pesan('Bahan berhasil diupload.', true); muat(); }
+          else { status.textContent = 'Upload gagal: ' + (d.error || 'tidak diketahui'); pesan(d.error || 'Upload gagal', false); }
+        })
+        .catch(function(e){ btn.disabled = false; status.textContent = 'Upload gagal: ' + e.message; });
+    };
+    reader.readAsDataURL(f);
   };
   $('btnBhTambah').onclick = function(){
     aksiAdmin({action:'bahan_tambah', nama_file:$('bhNama').value, jenis:$('bhJenis').value, url:$('bhUrl').value})
