@@ -36,6 +36,12 @@ function cekAdmin_(token) {
   return !!t && token === t;
 }
 
+// Jalankan sekali dari editor untuk memberi izin Drive (upload bahan/template).
+function izinDrive() {
+  var folder = DriveApp.getFoldersByName('ICMI MUBES');
+  Logger.log(folder.hasNext() ? 'Folder ICMI MUBES ditemukan, izin Drive OK' : 'Izin Drive OK, folder dibuat saat upload pertama');
+}
+
 function setup() {
   var p = sheet_('Peserta');
   p.clear();
