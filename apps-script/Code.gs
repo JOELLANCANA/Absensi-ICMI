@@ -210,6 +210,7 @@ function doPost(e) {
     if (a === 'uploadBahan') return json_(uploadBahan_(body));
     if (a === 'absensi_simpan') return json_(simpanAbsensi_(body));
     if (a === 'sertifikat_simpan') return json_(simpanSertifikat_(body));
+    if (a === 'sertifikat_buka_tutup') return json_(bukaTutupSertifikat_(body));
     if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
@@ -290,6 +291,13 @@ function simpanSertifikat_(body) {
     obj.template_url = url;
   }
   setPengaturanSertifikat_(obj);
+  return { ok:true, sertifikat: pengaturanSertifikat_() };
+}
+// Tombol Buka/Tutup generator oleh admin: hanya mengubah kunci aktif
+// di sheet Sertifikat, pengaturan lain (template/jadwal) tidak disentuh.
+// Peserta hanya dapat generate bila aktif=true DAN dalam kurun waktu.
+function bukaTutupSertifikat_(body) {
+  setPengaturanSertifikat_({ aktif: body.aktif ? 'true' : 'false' });
   return { ok:true, sertifikat: pengaturanSertifikat_() };
 }
 function uploadTemplateSertifikat_(body) {
