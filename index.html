@@ -180,10 +180,11 @@
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
-    if (!state || q.length < 2) { $('hasilCari').innerHTML = q ? '<p style="color:var(--redup)">Ketik minimal 2 huruf.</p>' : ''; return; }
+    if (!state) return;
+    if (!unit && q.length < 2) { $('hasilCari').innerHTML = q ? '<p style="color:var(--redup)">Ketik minimal 2 huruf, atau pilih unit untuk melihat nama peserta.</p>' : '<p style="color:var(--redup)">Pilih unit, nama peserta akan muncul.</p>'; return; }
     var cocok = state.peserta.filter(function(p){
-      return p.nama.toLowerCase().indexOf(q) >= 0 && (!unit || p.unit === unit);
-    }).slice(0, 20);
+      return (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
+    }).slice(0, unit ? 100 : 20);
     $('hasilCari').innerHTML = cocok.length ? cocok.map(function(p){
       var tombol = p.hadir
         ? '<span style="color:var(--hijau);font-weight:700">Sudah hadir ' + esc(p.waktu) + '</span>'
