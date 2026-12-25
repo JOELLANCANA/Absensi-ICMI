@@ -56,9 +56,10 @@ git push
 
 ## Cara pakai
 
-- **Peserta:** buka alamat Vercel → cari nama → **Hadir**. Pengumuman
-  tampil di halaman depan; bahan diunduh dari bagian **Download
-  Bahan** tanpa login.
+- **Peserta:** pindai QR umum di lokasi (atau buka alamat Vercel) →
+  pilih unit → nama muncul → **✅ Hadir**, atau **👥 Diwakilkan** lalu
+  isi nama yang mewakili. Pengumuman tampil di halaman depan; bahan
+  diunduh dari bagian **Download Bahan** tanpa login.
 - **Admin:** bagian Admin → masukkan token (`ADMIN_TOKEN`) → dashboard:
   ringkasan, batalkan/reset absensi, tambah/ubah/hapus pengumuman,
   dan bahan dengan dua cara: **Upload File** (PDF/PowerPoint/Excel/
@@ -102,7 +103,7 @@ vercel-app/
   "Absensi akan dibuka pukul 08.30 WIB" dengan **countdown**
   jam:menit:detik yang berjalan tiap detik; saat dibuka — countdown
   menuju waktu tutup; setelah ditutup/nonaktif — pesan ditutup.
-  Tombol **Hadir** nonaktif di luar jadwal, dan server Apps Script
+  Tombol **Hadir/Diwakilkan** nonaktif di luar jadwal, dan server Apps Script
   juga menolak absensi di luar jadwal.
 - Pengaturan tersimpan di sheet **Pengaturan** (kunci,nilai):
   `absensi_buka`, `absensi_tutup`, `absensi_aktif`. Belum pernah
@@ -132,14 +133,22 @@ vercel-app/
   deployments → Edit (pensil) → Version: New version → Deploy**
   (URL `/exec` tetap sama), dan izinkan akses Drive bila diminta.
 
-## Opsi Hadir / Diwakilkan saat QR Dipindai
+## QR Umum Link Absensi + Opsi Hadir / Diwakilkan
 
-- QR dipindai (scanner panitia di dashboard, kode manual, atau landing
-  `?qr=` di HP yang login admin) TIDAK langsung mencatat: kartu peserta
-  tampil dengan dua tombol besar **✅ Hadir** (langsung catat) dan
-  **👥 Diwakilkan** (membuka kolom **Nama yang mewakili** — wajib diisi —
-  lalu tombol **Simpan**). Sudah tercatat → tampil status sebelumnya
-  tanpa tombol; di luar jadwal → pesan jadwal tanpa tombol.
+- **QR hanya untuk masuk ke link absensi.** Satu QR umum yang sama
+  untuk semua peserta, isinya hanya alamat situs
+  `https://mubes-icmi-2026.vercel.app/`. Tidak ada QR/kode per
+  peserta, tidak ada scanner panitia, dan tidak ada badge QR peserta.
+- QR umum tampil sebagai kartu kecil **Pindai untuk Membuka Absensi**
+  di halaman utama. Admin (dashboard → **Poster QR Link Absensi**)
+  dapat print poster QR besar (judul ICMI Koordinator Wilayah Aceh,
+  QR, alamat situs) untuk ditempel di lokasi acara.
+- Absensi manual: peserta memilih **unit → nama muncul** (atau cari
+  nama; hanya 421 nama SK), lalu memilih **✅ Hadir** (langsung
+  tercatat) atau **👥 Diwakilkan** (muncul kolom **Nama yang
+  mewakili** — wajib diisi — lalu tombol **Simpan**). Sudah tercatat
+  → tampil status sebelumnya; di luar jadwal tombol nonaktif dan
+  server menolak.
 - Status + nama pewakil tersimpan di sheet **Kehadiran** (kolom
   `status`, `pewakil`; data lama tanpa status dianggap Hadir) dan tampil
   di daftar Sudah, rekap, laporan print, dan CSV admin sebagai
@@ -149,6 +158,6 @@ vercel-app/
   nama pewakil. Peserta Diwakilkan tetap tercatat absensi dan dapat
   generate sertifikat.
 - **Penting:** setelah update ini, deploy ulang Apps Script versi baru
-  agar opsi status/pewakil aktif — **Deploy → Manage deployments →
-  Edit (pensil) → Version: New version → Deploy** (URL `/exec` tetap
-  sama).
+  agar penghapusan aksi QR per peserta aktif di backend — **Deploy →
+  Manage deployments → Edit (pensil) → Version: New version → Deploy**
+  (URL `/exec` tetap sama).

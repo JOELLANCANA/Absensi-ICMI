@@ -159,7 +159,7 @@ function doPost(e) {
       var ada = daftarPeserta_().some(function(p){ return p.id === id; });
       if (!ada) return json_({ ok:false, error:'Nama tidak ada dalam daftar SK' });
       var vs = validasiStatusKehadiran_(body);
-      if (vs.error) return json_({ ok:false, error:vs.error });
+      if (vs.error) return json_({ ok:false, status:'status_tidak_valid', error:vs.error });
       var tgl = hariIni_();
       var prev = kehadiranTanggal_(tgl)[id];
       if (prev) return json_({ ok:false, sudah_hadir:true, status_kehadiran:prev.status, pewakil:prev.pewakil, waktu:prev.waktu,
@@ -168,13 +168,9 @@ function doPost(e) {
       sheet_('Kehadiran').appendRow([id, tgl, jam, vs.status, vs.pewakil]);
       return json_({ ok:true, tanggal:tgl, waktu:jam, status_kehadiran:vs.status, pewakil:vs.pewakil });
     }
-    if (a === 'qr_kode' && !body.peserta_ids) return json_(qrKode_(body));
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
-    if (a === 'qr_kode') return json_(qrKodeBatch_(body)); // batch badge: admin
-    if (a === 'qr_cek') return json_(qrCek_(body)); // periksa QR sebelum opsi Hadir/Diwakilkan
-    if (a === 'qr_absen') return json_(qrAbsen_(body));
     if (a === 'batalkan') { // atur absensi: hapus kehadiran 1 peserta pada tanggal
       var sh = sheet_('Kehadiran'), v = sh.getDataRange().getValues();
       for (var i = v.length - 1; i >= 1; i--) {
@@ -218,84 +214,6 @@ function doPost(e) {
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { lock.releaseLock(); }
-}
-
-// ---- QR Code Mukerwil ----
-// Kode peserta: ICMI1.<id>.<checksum10>. Checksum = 10 hex pertama
-// HMAC-SHA256("ICMI1.<id>", QR_SECRET). QR_SECRET di Script Properties
-// (disarankan); fallback ADMIN_TOKEN, terakhir nama peserta. Token tidak
-// pernah dikirim ke client; validasi selalu di server.
-function qrSecret_(peserta) {
-  var props = PropertiesService.getScriptProperties();
-  return props.getProperty('QR_SECRET') || props.getProperty('ADMIN_TOKEN') ||
-         ('icmi-' + peserta.id + '-' + peserta.nama);
-}
-function qrChecksum_(peserta) {
-  var bytes = Utilities.computeHmacSha256Signature('ICMI1.' + peserta.id, qrSecret_(peserta));
-  var hex = '';
-  for (var i = 0; i < bytes.length && hex.length < 10; i++) {
-    var b = (bytes[i] + 256) % 256;
-    hex += (b < 16 ? '0' : '') + b.toString(16);
-  }
-  return hex.slice(0, 10).toUpperCase();
-}
-function qrKodePeserta_(p) { return 'ICMI1.' + p.id + '.' + qrChecksum_(p); }
-function qrKode_(body) {
-  var id = Number(body.peserta_id);
-  var p = daftarPeserta_().filter(function(x){ return x.id === id; })[0];
-  if (!p) return { ok:false, error:'Nama tidak ada dalam daftar SK' };
-  return { ok:true, peserta:p, kode:qrKodePeserta_(p) };
-}
-function qrKodeBatch_(body) {
-  var ids = (body.peserta_ids || []).map(Number);
-  var semua = daftarPeserta_();
-  var hasil = semua.filter(function(p){ return ids.indexOf(p.id) >= 0; })
-    .map(function(p){ return { id:p.id, nama:p.nama, jabatan:p.jabatan, unit:p.unit, kode:qrKodePeserta_(p) }; });
-  return { ok:true, daftar:hasil };
-}
-// Validasi kode QR -> peserta, atau {error} bila tidak dikenal/palsu.
-function qrPesertaDariKode_(kode) {
-  var m = String(kode || '').trim().toUpperCase().match(/^ICMI1\.(\d+)\.([0-9A-F]{10})$/);
-  if (!m) return { error:'QR tidak dikenal. Pastikan QR peserta Mukerwil ICMI Aceh.' };
-  var p = daftarPeserta_().filter(function(x){ return x.id === Number(m[1]); })[0];
-  if (!p) return { error:'Peserta tidak ada dalam daftar SK.' };
-  if (qrChecksum_(p) !== m[2]) return { peserta:p, error:'Kode QR tidak valid (checksum salah).' };
-  return { peserta:p };
-}
-// Periksa QR hasil scan TANPA mencatat: frontend menampilkan kartu peserta
-// + opsi Hadir / Diwakilkan hanya bila status 'siap'. Sudah tercatat ->
-// status sebelumnya; di luar jadwal -> pesan jadwal. Token admin/panitia.
-function qrCek_(body) {
-  var hasil = qrPesertaDariKode_(body.kode);
-  if (hasil.error) return { ok:false, status:'tidak_valid', peserta:hasil.peserta, error:hasil.error };
-  var p = hasil.peserta;
-  var prev = kehadiranTanggal_(hariIni_())[p.id];
-  if (prev) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:prev.waktu,
-                     status_kehadiran:prev.status, pewakil:prev.pewakil,
-                     error:'Sudah absensi hari ini (' + labelStatus_(prev.status, prev.pewakil) + ') pukul ' + prev.waktu };
-  var statusAbs = statusAbsensi_();
-  if (!statusAbs.terbuka) return { ok:false, status:'tutup', peserta:p, error:statusAbs.pesan };
-  return { ok:true, status:'siap', peserta:p };
-}
-// Scan panitia (token admin/panitia): validasi checksum + jadwal + anti dobel
-// + status Hadir/Diwakilkan (Diwakilkan wajib nama pewakil).
-// doPost sudah memegang LockService, jadi scan bersamaan di banyak meja aman.
-function qrAbsen_(body) {
-  var hasil = qrPesertaDariKode_(body.kode);
-  if (hasil.error) return { ok:false, status:'tidak_valid', peserta:hasil.peserta, error:hasil.error };
-  var p = hasil.peserta;
-  var statusAbs = statusAbsensi_();
-  if (!statusAbs.terbuka) return { ok:false, status:'tutup', peserta:p, error:statusAbs.pesan };
-  var tgl = hariIni_(), prev = kehadiranTanggal_(tgl)[p.id];
-  if (prev) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:prev.waktu,
-                       status_kehadiran:prev.status, pewakil:prev.pewakil,
-                       error:'Sudah absensi hari ini (' + labelStatus_(prev.status, prev.pewakil) + ') pukul ' + prev.waktu };
-  var vs = validasiStatusKehadiran_(body);
-  if (vs.error) return { ok:false, status:'status_tidak_valid', peserta:p, error:vs.error };
-  var jam = jamSekarang_();
-  sheet_('Kehadiran').appendRow([p.id, tgl, jam, vs.status, vs.pewakil]);
-  return { ok:true, status:'hadir', peserta:p, tanggal:tgl, waktu:jam,
-           status_kehadiran:vs.status, pewakil:vs.pewakil };
 }
 
 // Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
