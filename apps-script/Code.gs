@@ -48,6 +48,8 @@ function setup() {
   if (pg.getLastRow() === 0) pg.getRange(1,1,1,4).setValues([['id','judul','isi','tanggal']]);
   var b = sheet_('Bahan');
   if (b.getLastRow() === 0) b.getRange(1,1,1,5).setValues([['id','nama_file','jenis','url','tanggal']]);
+  var st = sheet_('Sertifikat');
+  if (st.getLastRow() === 0) st.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
@@ -81,7 +83,8 @@ function state_(tanggal) {
     }).reverse(),
     bahan: rows_(sheet_('Bahan')).map(function(r){
       return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:String(r[4]) };
-    }).reverse()
+    }).reverse(),
+    sertifikat: pengaturanSertifikat_()
   };
 }
 
@@ -148,6 +151,8 @@ function doPost(e) {
     }
     if (a === 'bahan_hapus') return json_(hapusBaris_('Bahan', body.id));
     if (a === 'uploadBahan') return json_(uploadBahan_(body));
+    if (a === 'sertifikat_simpan') return json_(simpanSertifikat_(body));
+    if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { lock.releaseLock(); }
@@ -186,4 +191,70 @@ function hapusBaris_(namaSheet, id) {
   var sh = sheet_(namaSheet), v = sh.getDataRange().getValues();
   for (var i = v.length - 1; i >= 1; i--) if (Number(v[i][0]) === Number(id)) sh.deleteRow(i + 1);
   return { ok:true };
+}
+
+// ---- Generator Sertifikat ----
+// Pengaturan disimpan di sheet Sertifikat (kunci,nilai):
+// template_url, judul_kegiatan, tanggal_kegiatan, mulai, selesai, aktif.
+// Peserta yang boleh generate = nama yang sudah absensi (state.peserta hadir).
+function pengaturanSertifikat_() {
+  var out = { template_url:'', judul_kegiatan:'', tanggal_kegiatan:'', mulai:'', selesai:'', aktif:false };
+  rows_(sheet_('Sertifikat')).forEach(function(r){
+    var k = String(r[0]);
+    if (k in out) out[k] = (k === 'aktif') ? (String(r[1]) === 'true' || r[1] === true) : String(r[1] || '');
+  });
+  return out;
+}
+function setPengaturanSertifikat_(obj) {
+  var sh = sheet_('Sertifikat');
+  if (sh.getLastRow() === 0) sh.getRange(1,1,1,2).setValues([['kunci','nilai']]);
+  var v = sh.getDataRange().getValues(), baris = {};
+  for (var i = 1; i < v.length; i++) baris[String(v[i][0])] = i + 1;
+  Object.keys(obj).forEach(function(k){
+    if (baris[k]) sh.getRange(baris[k], 2).setValue(obj[k]);
+    else sh.appendRow([k, obj[k]]);
+  });
+}
+function simpanSertifikat_(body) {
+  var mulai = String(body.mulai || ''), selesai = String(body.selesai || '');
+  if (mulai && selesai && mulai >= selesai)
+    return { ok:false, error:'Waktu selesai harus setelah waktu mulai.' };
+  var obj = {
+    judul_kegiatan: String(body.judul_kegiatan || ''),
+    tanggal_kegiatan: String(body.tanggal_kegiatan || ''),
+    mulai: mulai, selesai: selesai,
+    aktif: body.aktif ? 'true' : 'false'
+  };
+  if (body.template_url !== undefined && String(body.template_url).trim() !== '') {
+    var url = String(body.template_url).trim();
+    if (!/^https?:\/\//.test(url)) return { ok:false, error:'Link template tidak valid' };
+    obj.template_url = url;
+  }
+  setPengaturanSertifikat_(obj);
+  return { ok:true, sertifikat: pengaturanSertifikat_() };
+}
+function uploadTemplateSertifikat_(body) {
+  var nama = String(body.nama_file || 'template-sertifikat.png').trim();
+  var mime = String(body.mime || 'image/png');
+  var b64 = String(body.data_base64 || '');
+  if (!b64) return { ok:false, error:'File template kosong' };
+  var ext = (nama.split('.').pop() || '').toLowerCase();
+  if (['png','jpg','jpeg'].indexOf(ext) < 0)
+    return { ok:false, error:'Template harus gambar PNG atau JPG.' };
+  var MAKS = 10 * 1024 * 1024; // 10 MB
+  if (Math.floor(b64.length * 3 / 4) > MAKS)
+    return { ok:false, error:'Template terlalu besar (maksimal 10 MB).' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(b64); }
+  catch (e) { return { ok:false, error:'Data template tidak valid' }; }
+  if (bytes.length > MAKS) return { ok:false, error:'Template terlalu besar (maksimal 10 MB).' };
+  var folder = null, folders = DriveApp.getFoldersByName('ICMI MUBES');
+  if (folders.hasNext()) folder = folders.next();
+  else folder = DriveApp.createFolder('ICMI MUBES');
+  var file = folder.createFile(Utilities.newBlob(bytes, mime, nama));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  // URL tampil langsung agar bisa dimuat canvas frontend.
+  var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w2000';
+  setPengaturanSertifikat_({ template_url: url });
+  return { ok:true, template_url:url, sertifikat: pengaturanSertifikat_() };
 }

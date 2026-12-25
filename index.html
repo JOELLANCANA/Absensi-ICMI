@@ -46,10 +46,15 @@
   .bahan-item small{color:var(--redup);display:block}
   a.btn-unduh{background:var(--emas);color:#231a00;font-weight:800;text-decoration:none;border-radius:10px;padding:12px 16px;white-space:nowrap}
   #laporanCetak{display:none}
+  #kanvasSertifikat{width:100%;height:auto;border:1px solid var(--garis);border-radius:10px;margin-top:12px;display:none}
+  #sertifikatCetak{display:none}
   @media print{
     body{background:#fff}
     header,main{display:none}
     #laporanCetak{display:block;color:#000;font-size:12px}
+    body.cetak-sertifikat #laporanCetak{display:none}
+    body.cetak-sertifikat #sertifikatCetak{display:block}
+    #sertifikatCetak img{width:100%}
     #laporanCetak h1{font-size:18px;text-align:center;margin:0 0 4px}
     #laporanCetak h2{font-size:14px;text-align:center;margin:0 0 12px;font-weight:normal}
     #laporanCetak .ringkasan{margin:0 0 12px}
@@ -93,6 +98,19 @@
     <h2>📥 Download Bahan</h2>
     <p style="color:var(--redup);margin-top:0">Bahan materi (PDF / PowerPoint / Excel / Word) dapat diunduh langsung oleh peserta, tanpa login.</p>
     <div id="daftarBahan"><p style="color:var(--redup)">Memuat…</p></div>
+  </section>
+
+  <section class="kartu" id="kartuSertifikat">
+    <h2>🎓 Generator Sertifikat</h2>
+    <p style="color:var(--redup);margin-top:0" id="infoSertifikat">Memuat…</p>
+    <label for="sertCari">Cari nama Anda (hanya yang sudah absensi)</label>
+    <input type="search" id="sertCari" placeholder="Ketik nama…" autocomplete="off">
+    <label for="sertUnit">Unit</label>
+    <select id="sertUnit"><option value="">Semua unit</option></select>
+    <div id="hasilSertifikat"></div>
+    <canvas id="kanvasSertifikat"></canvas>
+    <button type="button" id="btnUnduhSertifikat" class="sembunyi">⬇ Unduh Sertifikat (PNG)</button>
+    <button type="button" id="btnPrintSertifikat" class="abu sembunyi">🖨 Print Sertifikat</button>
   </section>
 
   <section class="kartu">
@@ -141,11 +159,25 @@
       <label>Tautan file (Google Drive / URL publik)</label><input id="bhUrl" placeholder="https://…">
       <button type="button" id="btnBhTambah">Tambah Bahan via Link</button>
       <div id="adminBahan" style="margin-top:12px"></div>
+      <h3 style="margin:20px 0 4px">Generator Sertifikat</h3>
+      <p style="color:var(--redup);margin:4px 0 0">Template gambar (PNG/JPG) — nama peserta yang sudah absensi ditulis otomatis di tengah template. Kosongkan bagian tengah template untuk nama.</p>
+      <label>Upload template sertifikat</label>
+      <input type="file" id="stFile" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+      <button type="button" id="btnStUpload">⬆ Upload Template</button>
+      <p id="statusTemplate" style="color:var(--redup);margin:8px 0 0"></p>
+      <label>atau link template gambar</label><input id="stTemplateUrl" placeholder="https://…">
+      <label>Judul kegiatan</label><input id="stJudul" placeholder="mis. Musyawarah Wilayah VIII ICMI Aceh">
+      <label>Tanggal kegiatan</label><input type="date" id="stTanggal">
+      <label>Generate dibuka (mulai)</label><input type="datetime-local" id="stMulai">
+      <label>Generate ditutup (selesai)</label><input type="datetime-local" id="stSelesai">
+      <label><input type="checkbox" id="stAktif" style="width:auto"> Aktifkan generator sertifikat</label>
+      <button type="button" id="btnStSimpan">Simpan Pengaturan Sertifikat</button>
       <button type="button" id="btnLogout" class="abu">Keluar Admin</button>
     </div>
   </section>
 </main>
 <div id="laporanCetak"></div>
+<div id="sertifikatCetak"></div>
 <script src="config.js"></script>
 <script>
 (function(){
@@ -196,7 +228,7 @@
       return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(b.tanggal) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
-    renderCari(); renderDaftar(); renderAdmin();
+    renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -377,6 +409,139 @@
   $('btnBhTambah').onclick = function(){
     aksiAdmin({action:'bahan_tambah', nama_file:$('bhNama').value, jenis:$('bhJenis').value, url:$('bhUrl').value})
       .then(function(){ $('bhNama').value = ''; $('bhUrl').value = ''; });
+  };
+
+  // ---- Generator Sertifikat ----
+  var sertifikatTerpilih = null;
+  function jendelaSertifikat(){
+    var st = (state && state.sertifikat) || {};
+    var sekarang = new Date();
+    var mulai = st.mulai ? new Date(st.mulai) : null;
+    var selesai = st.selesai ? new Date(st.selesai) : null;
+    if (!st.aktif || !st.template_url) return { buka:false, pesan:'Generator sertifikat belum dibuka admin.' };
+    if (mulai && sekarang < mulai) return { buka:false, pesan:'Generator sertifikat dibuka ' + mulai.toLocaleString('id-ID') + ' dan ditutup ' + (selesai ? selesai.toLocaleString('id-ID') : '-') + '.' };
+    if (selesai && sekarang > selesai) return { buka:false, pesan:'Generator sertifikat sudah ditutup ' + selesai.toLocaleString('id-ID') + '.' };
+    return { buka:true, pesan:'Generator sertifikat dibuka sampai ' + (selesai ? selesai.toLocaleString('id-ID') : 'waktu yang ditentukan admin') + '. Hanya nama yang sudah absensi yang dapat generate.' };
+  }
+  function renderSertifikat(){
+    if (!state) return;
+    var st = state.sertifikat || {};
+    var j = jendelaSertifikat();
+    $('infoSertifikat').textContent = (st.judul_kegiatan ? st.judul_kegiatan + ' — ' : '') + j.pesan;
+    var units = [], sel = $('sertUnit'), nilai = sel.value;
+    state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
+    sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
+    sel.value = nilai;
+    // isi form admin dari pengaturan tersimpan
+    if (token) {
+      if (document.activeElement !== $('stJudul')) $('stJudul').value = st.judul_kegiatan || '';
+      if (document.activeElement !== $('stTanggal')) $('stTanggal').value = st.tanggal_kegiatan || '';
+      if (document.activeElement !== $('stMulai')) $('stMulai').value = st.mulai || '';
+      if (document.activeElement !== $('stSelesai')) $('stSelesai').value = st.selesai || '';
+      $('stAktif').checked = !!st.aktif;
+      $('statusTemplate').textContent = st.template_url ? 'Template terpasang.' : 'Belum ada template.';
+    }
+    renderCariSertifikat();
+  }
+  function renderCariSertifikat(){
+    if (!state) return;
+    var j = jendelaSertifikat();
+    var q = $('sertCari').value.trim().toLowerCase(), unit = $('sertUnit').value;
+    if (!unit && q.length < 2) {
+      $('hasilSertifikat').innerHTML = '<p style="color:var(--redup)">' + (q ? 'Ketik minimal 2 huruf, atau pilih unit.' : 'Pilih unit, nama yang sudah absensi akan muncul.') + '</p>';
+      return;
+    }
+    var cocok = state.peserta.filter(function(p){
+      return p.hadir && (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
+    }).slice(0, unit ? 100 : 20);
+    $('hasilSertifikat').innerHTML = cocok.length ? cocok.map(function(p){
+      return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>' +
+        '<button class="kecil" data-sertifikat="' + p.id + '"' + (j.buka ? '' : ' disabled') + '>Generate Sertifikat</button></div>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan di daftar yang sudah absensi. Silakan absensi terlebih dahulu.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sertifikat]'), function(b){
+      b.onclick = function(){
+        var p = state.peserta.filter(function(x){ return x.id === Number(b.getAttribute('data-sertifikat')); })[0];
+        if (p) generateSertifikat(p, b);
+      };
+    });
+  }
+  function generateSertifikat(p, btn){
+    var j = jendelaSertifikat();
+    if (!j.buka) { pesan(j.pesan, false); return; }
+    if (!p.hadir) { pesan('Nama ini belum absensi, tidak dapat generate sertifikat.', false); return; }
+    btn.disabled = true;
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = function(){ btn.disabled = false; pesan('Template sertifikat gagal dimuat. Hubungi admin.', false); };
+    img.onload = function(){
+      btn.disabled = false;
+      var kanvas = $('kanvasSertifikat');
+      kanvas.width = img.naturalWidth; kanvas.height = img.naturalHeight;
+      var ctx = kanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      var W = kanvas.width, H = kanvas.height;
+      ctx.textAlign = 'center'; ctx.fillStyle = '#1c2420';
+      var ukuran = Math.round(W * 0.045);
+      ctx.font = 'bold ' + ukuran + 'px Georgia, "Times New Roman", serif';
+      while (ctx.measureText(p.nama).width > W * 0.82 && ukuran > 14) {
+        ukuran -= 2; ctx.font = 'bold ' + ukuran + 'px Georgia, "Times New Roman", serif';
+      }
+      ctx.fillText(p.nama, W / 2, H * 0.52);
+      ctx.font = Math.round(W * 0.02) + 'px Georgia, "Times New Roman", serif';
+      ctx.fillText(p.jabatan + ' — ' + p.unit, W / 2, H * 0.52 + ukuran * 0.9);
+      kanvas.style.display = 'block';
+      sertifikatTerpilih = p;
+      $('btnUnduhSertifikat').className = '';
+      $('btnPrintSertifikat').className = 'abu';
+      kanvas.scrollIntoView({behavior:'smooth'});
+      pesan('Sertifikat ' + p.nama + ' siap diunduh.', true);
+    };
+    img.src = state.sertifikat.template_url;
+  }
+  $('sertCari').oninput = renderCariSertifikat;
+  $('sertUnit').onchange = renderCariSertifikat;
+  $('btnUnduhSertifikat').onclick = function(){
+    if (!sertifikatTerpilih) return;
+    var a = document.createElement('a');
+    a.href = $('kanvasSertifikat').toDataURL('image/png');
+    a.download = 'sertifikat-' + sertifikatTerpilih.nama.replace(/[^\w]+/g, '-') + '.png';
+    a.click();
+  };
+  $('btnPrintSertifikat').onclick = function(){
+    if (!sertifikatTerpilih) return;
+    $('sertifikatCetak').innerHTML = '<img src="' + $('kanvasSertifikat').toDataURL('image/png') + '">';
+    document.body.className = 'cetak-sertifikat';
+    window.print();
+    document.body.className = '';
+  };
+  $('btnStSimpan').onclick = function(){
+    if (!token) return;
+    aksiAdmin({ action:'sertifikat_simpan', template_url:$('stTemplateUrl').value.trim(),
+      judul_kegiatan:$('stJudul').value, tanggal_kegiatan:$('stTanggal').value,
+      mulai:$('stMulai').value, selesai:$('stSelesai').value, aktif:$('stAktif').checked });
+  };
+  $('btnStUpload').onclick = function(){
+    if (!token) return;
+    var f = $('stFile').files[0], status = $('statusTemplate');
+    if (!f) { status.textContent = 'Pilih file template dulu.'; return; }
+    if (f.size > 10 * 1024 * 1024) { status.textContent = 'Template terlalu besar (maksimal 10 MB).'; return; }
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (['png','jpg','jpeg'].indexOf(ext) < 0) { status.textContent = 'Template harus gambar PNG atau JPG.'; return; }
+    var btn = $('btnStUpload'); btn.disabled = true;
+    status.textContent = 'Mengunggah template…';
+    var reader = new FileReader();
+    reader.onerror = function(){ btn.disabled = false; status.textContent = 'Gagal membaca file.'; };
+    reader.onload = function(){
+      apiPost({ action:'uploadTemplateSertifikat', token:token, nama_file:f.name,
+                mime:f.type || 'image/png', data_base64:String(reader.result).split(',')[1] || '' })
+        .then(function(d){
+          btn.disabled = false;
+          if (d.ok) { status.textContent = 'Template berhasil diupload.'; $('stFile').value = ''; pesan('Template sertifikat terpasang.', true); muat(); }
+          else { status.textContent = 'Upload gagal: ' + (d.error || 'tidak diketahui'); pesan(d.error || 'Upload gagal', false); }
+        })
+        .catch(function(e){ btn.disabled = false; status.textContent = 'Upload gagal: ' + e.message; });
+    };
+    reader.readAsDataURL(f);
   };
   muat();
 })();

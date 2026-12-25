@@ -91,3 +91,22 @@ vercel-app/
 - Logo ICMI dari `https://icmi.id/assets/img/logo.png`.
 - Mengubah `Code.gs`: Deploy → Manage deployments → edit → New
   version, agar URL tetap sama.
+
+## Generator Sertifikat
+
+- Admin (dashboard → Generator Sertifikat): upload template gambar
+  PNG/JPG (maks 10 MB, tersimpan di Drive folder **ICMI MUBES**) atau
+  isi link template, judul kegiatan, tanggal kegiatan, waktu
+  **mulai** dan **selesai** generate, lalu aktifkan dan simpan.
+  Kosongkan bagian tengah template — nama peserta ditulis otomatis
+  di tengah, dengan jabatan/unit di bawahnya.
+- Peserta: bagian **Generator Sertifikat** di halaman depan. Hanya
+  nama yang **sudah absensi** yang muncul dan dapat generate, dan
+  hanya dalam kurun waktu yang ditentukan admin; di luar jadwal
+  tombol nonaktif dengan pesan buka/tutup. Hasil dapat diunduh PNG
+  atau di-print.
+- Pengaturan tersimpan di sheet **Sertifikat** (kunci,nilai).
+- **Penting:** setelah update ini, deploy ulang Apps Script versi
+  baru agar sheet/aksi sertifikat aktif — **Deploy → Manage
+  deployments → Edit (pensil) → Version: New version → Deploy**
+  (URL `/exec` tetap sama), dan izinkan akses Drive bila diminta.
