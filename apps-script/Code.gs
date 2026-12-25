@@ -63,6 +63,21 @@ function rows_(sh) {
   var v = sh.getDataRange().getValues();
   return v.length > 1 ? v.slice(1) : [];
 }
+// ---- Cache (real-time cepat saat banyak peserta bersamaan) ----
+// Peserta & pengaturan jarang berubah: cache 5 menit, diinvalidasi
+// saat admin mengubah data. Kehadiran selalu dibaca segar.
+var CACHE_TTL = 300;
+function cacheAmbil_(kunci) {
+  try { var v = CacheService.getScriptCache().get(kunci); return v ? JSON.parse(v) : null; }
+  catch (e) { return null; }
+}
+function cacheSimpan_(kunci, nilai) {
+  try { CacheService.getScriptCache().put(kunci, JSON.stringify(nilai), CACHE_TTL); } catch (e) {}
+}
+function cacheHapus_() {
+  try { CacheService.getScriptCache().removeAll(
+    ['peserta','pengaturanAbsensi','pengaturanSertifikat','pengumuman','bahan']); } catch (e) {}
+}
 function cekAdmin_(token) {
   var t = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
   return !!t && token === t;
@@ -98,9 +113,31 @@ function setup() {
 }
 
 function daftarPeserta_() {
-  return rows_(sheet_('Peserta')).map(function(r){
+  var c = cacheAmbil_('peserta');
+  if (c) return c;
+  var daftar = rows_(sheet_('Peserta')).map(function(r){
     return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]) };
   });
+  cacheSimpan_('peserta', daftar);
+  return daftar;
+}
+function daftarPengumuman_() {
+  var c = cacheAmbil_('pengumuman');
+  if (c) return c;
+  var daftar = rows_(sheet_('Pengumuman')).map(function(r){
+    return { id:Number(r[0]), judul:String(r[1]), isi:String(r[2]), tanggal:formatTanggalWIB_(r[3]) };
+  }).reverse();
+  cacheSimpan_('pengumuman', daftar);
+  return daftar;
+}
+function daftarBahan_() {
+  var c = cacheAmbil_('bahan');
+  if (c) return c;
+  var daftar = rows_(sheet_('Bahan')).map(function(r){
+    return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:formatTanggalWIB_(r[4]) };
+  }).reverse();
+  cacheSimpan_('bahan', daftar);
+  return daftar;
 }
 // Status kehadiran: hanya 'Hadir' atau 'Diwakilkan'. Kosong (data lama
 // sebelum kolom status ada, atau tidak dikirim) dianggap 'Hadir'.
@@ -157,31 +194,58 @@ function state_(tanggal) {
     ok:true, tanggal:tanggal, peserta:peserta,
     ringkasan:{ sudah:sudah, hadir:jmlHadir, diwakilkan:jmlDiwakilkan,
                 belum:peserta.length - sudah, total:peserta.length },
-    pengumuman: rows_(sheet_('Pengumuman')).map(function(r){
-      return { id:Number(r[0]), judul:String(r[1]), isi:String(r[2]), tanggal:formatTanggalWIB_(r[3]) };
-    }).reverse(),
-    bahan: rows_(sheet_('Bahan')).map(function(r){
-      return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:formatTanggalWIB_(r[4]) };
-    }).reverse(),
+    pengumuman: daftarPengumuman_(),
+    bahan: daftarBahan_(),
     sertifikat: pengaturanSertifikat_(),
     absensi: statusAbsensi_(),
     sekarang: new Date().toISOString()
   };
 }
 
+// Endpoint ringkas untuk polling real-time (5 detik): jauh lebih kecil
+// dari state penuh — tanpa 422 nama/jabatan/unit, hanya id yang hadir.
+// versi = sidik isi; client melewatkan render bila versi sama.
+function ringkas_() {
+  var tanggal = hariIni_();
+  var hadirMap = kehadiranTanggal_(tanggal);
+  var total = daftarPeserta_().length;
+  var hadir = Object.keys(hadirMap).map(function(id){
+    var h = hadirMap[id];
+    return [Number(id), h.status, h.waktu, h.pewakil];
+  });
+  var jmlHadir = hadir.filter(function(h){ return h[1] === 'Hadir'; }).length;
+  var isi = {
+    ok:true, tanggal:tanggal,
+    ringkasan:{ sudah:hadir.length, hadir:jmlHadir, diwakilkan:hadir.length - jmlHadir,
+                belum:total - hadir.length, total:total },
+    hadir:hadir,
+    pengumuman:daftarPengumuman_(), bahan:daftarBahan_(),
+    sertifikat:pengaturanSertifikat_(), absensi:statusAbsensi_()
+  };
+  var sidik = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(isi));
+  isi.versi = sidik.map(function(b){ return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  isi.sekarang = new Date().toISOString();
+  return isi;
+}
+
 function doGet(e) {
   try {
     var a = (e.parameter.action || 'state');
+    if (a === 'ringkas') return json_(ringkas_());
     if (a === 'state' || a === 'rekap') return json_(state_(e.parameter.tanggal));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
 }
 
 function doPost(e) {
+  var body = {};
+  try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) {}
+  // Lock hanya untuk aksi tulis cepat (absen anti-dobel, admin).
+  // Upload file ke Drive lambat: tanpa lock agar tidak memblokir absensi.
+  var perluLock = ['uploadBahan','uploadTemplateSertifikat'].indexOf(body.action) < 0;
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (perluLock) lock.waitLock(20000);
   try {
-    var body = JSON.parse(e.postData.contents || '{}');
     var a = body.action;
     if (a === 'absen') {
       var statusAbs = statusAbsensi_();
@@ -220,10 +284,10 @@ function doPost(e) {
       return json_({ ok:true });
     }
     if (a === 'pengumuman_tambah') {
-      sheet_('Pengumuman').appendRow([Date.now(), String(body.judul||''), String(body.isi||''), hariIni_()]);
+      cacheHapus_(); sheet_('Pengumuman').appendRow([Date.now(), String(body.judul||''), String(body.isi||''), hariIni_()]);
       return json_({ ok:true });
     }
-    if (a === 'pengumuman_ubah') {
+    if (a === 'pengumuman_ubah') { cacheHapus_();
       var sp = sheet_('Pengumuman'), vp = sp.getDataRange().getValues();
       for (var m = 1; m < vp.length; m++) if (Number(vp[m][0]) === Number(body.id)) {
         sp.getRange(m+1,2).setValue(String(body.judul||''));
@@ -231,22 +295,22 @@ function doPost(e) {
       }
       return json_({ ok:true });
     }
-    if (a === 'pengumuman_hapus') return json_(hapusBaris_('Pengumuman', body.id));
+    if (a === 'pengumuman_hapus') { cacheHapus_(); return json_(hapusBaris_('Pengumuman', body.id)); }
     if (a === 'bahan_tambah') {
       var url = String(body.url||'');
       if (!/^https?:\/\//.test(url)) return json_({ ok:false, error:'URL bahan tidak valid' });
-      sheet_('Bahan').appendRow([Date.now(), String(body.nama_file||''), String(body.jenis||''), url, hariIni_()]);
+      cacheHapus_(); sheet_('Bahan').appendRow([Date.now(), String(body.nama_file||''), String(body.jenis||''), url, hariIni_()]);
       return json_({ ok:true });
     }
-    if (a === 'bahan_hapus') return json_(hapusBaris_('Bahan', body.id));
-    if (a === 'uploadBahan') return json_(uploadBahan_(body));
+    if (a === 'bahan_hapus') { cacheHapus_(); return json_(hapusBaris_('Bahan', body.id)); }
+    if (a === 'uploadBahan') { var ub = uploadBahan_(body); cacheHapus_(); return json_(ub); }
     if (a === 'absensi_simpan') return json_(simpanAbsensi_(body));
     if (a === 'sertifikat_simpan') return json_(simpanSertifikat_(body));
     if (a === 'sertifikat_buka_tutup') return json_(bukaTutupSertifikat_(body));
     if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
-  finally { lock.releaseLock(); }
+  finally { if (perluLock) lock.releaseLock(); }
 }
 
 // Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
@@ -276,7 +340,7 @@ function uploadBahan_(body) {
   var file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   var url = 'https://drive.google.com/uc?export=download&id=' + file.getId();
-  sheet_('Bahan').appendRow([Date.now(), nama, jenis, url, hariIni_()]);
+  cacheHapus_(); sheet_('Bahan').appendRow([Date.now(), nama, jenis, url, hariIni_()]);
   return { ok:true, url:url, nama_file:nama, jenis:jenis };
 }
 function hapusBaris_(namaSheet, id) {
@@ -290,6 +354,8 @@ function hapusBaris_(namaSheet, id) {
 // template_url, judul_kegiatan, tanggal_kegiatan, mulai, selesai, aktif.
 // Peserta yang boleh generate = nama yang sudah absensi (state.peserta hadir).
 function pengaturanSertifikat_() {
+  var c = cacheAmbil_('pengaturanSertifikat');
+  if (c) return c;
   var out = { template_url:'', judul_kegiatan:'', tanggal_kegiatan:'', mulai:'', selesai:'', aktif:false };
   rows_(sheet_('Sertifikat')).forEach(function(r){
     var k = String(r[0]);
@@ -301,9 +367,11 @@ function pengaturanSertifikat_() {
     }
   });
   out.tanggal_kegiatan_tampil = out.tanggal_kegiatan ? formatTanggalWIB_(out.tanggal_kegiatan) : '';
+  cacheSimpan_('pengaturanSertifikat', out);
   return out;
 }
 function setPengaturanSertifikat_(obj) {
+  cacheHapus_();
   var sh = sheet_('Sertifikat');
   if (sh.getLastRow() === 0) sh.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   var v = sh.getDataRange().getValues(), baris = {};
@@ -371,15 +439,19 @@ function uploadTemplateSertifikat_(body) {
 // datetime-local dan ditafsirkan sebagai Asia/Jakarta (WIB, UTC+7).
 // Belum pernah diatur = absensi terbuka seperti biasa (tanpa jadwal).
 function pengaturanAbsensi_() {
+  var c = cacheAmbil_('pengaturanAbsensi');
+  if (c) return c;
   var out = { absensi_buka:'', absensi_tutup:'', absensi_aktif:true };
   rows_(sheet_('Pengaturan')).forEach(function(r){
     var k = String(r[0]);
     if (k === 'absensi_buka' || k === 'absensi_tutup') out[k] = String(r[1] || '');
     if (k === 'absensi_aktif') out.absensi_aktif = (String(r[1]) === 'true' || r[1] === true);
   });
+  cacheSimpan_('pengaturanAbsensi', out);
   return out;
 }
 function setPengaturanAbsensi_(obj) {
+  cacheHapus_();
   var sh = sheet_('Pengaturan');
   if (sh.getLastRow() === 0) sh.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   var v = sh.getDataRange().getValues(), baris = {};

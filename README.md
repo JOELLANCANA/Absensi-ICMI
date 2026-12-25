@@ -161,3 +161,10 @@ vercel-app/
   agar penghapusan aksi QR per peserta aktif di backend — **Deploy →
   Manage deployments → Edit (pensil) → Version: New version → Deploy**
   (URL `/exec` tetap sama).
+
+## Real-Time & Cepat Saat Bersamaan
+
+- Halaman polling endpoint ringkas `action=ringkas` tiap 5 detik (hanya saat tab terlihat; berhenti saat tersembunyi, backoff saat koneksi putus). Respons ringkas ±0,5–2 KB vs state penuh ±86 KB, jadi angka/daftar/status/countdown/pengumuman/bahan/sertifikat terupdate tanpa refresh. Indikator "● Terhubung · diperbarui … WIB" tampil di bawah angka.
+- Tombol Hadir/Diwakilkan optimistis: tampilan langsung berubah, konfirmasi server menyusul; gagal/dobel dikembalikan dengan pesan. Klik dobel dicegah.
+- Server: peserta & pengaturan di-cache 5 menit (invalidasi otomatis saat admin mengubah), lock anti-dobel hanya untuk aksi tulis cepat (upload Drive tidak memblokir absensi), absen menulis satu baris.
+- Wajib deploy ulang Apps Script versi baru (paste Code.gs → Deploy → Manage deployments → Edit → New version) agar endpoint ringkas aktif. Frontend lama/backend lama tetap jalan (polling gagal diam-diam dengan backoff) sampai deploy ulang.

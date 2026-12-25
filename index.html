@@ -85,6 +85,8 @@
   #laporanCetak{display:none}
   #kanvasSertifikat{width:100%;max-width:100%;height:auto;border:1px solid var(--garis);border-radius:12px;margin-top:14px;display:none;background:#fff}
   #sertifikatCetak{display:none}
+  .status-realtime{text-align:center;font-size:12px;color:var(--redup);margin:2px 0 10px}
+  .status-realtime.terhubung{color:var(--hijau)}
   .rincian-angka{text-align:center;color:var(--redup);font-weight:600;margin:-6px 0 16px;font-size:.95rem}
   .label-status{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;background:#e2f2e9;color:var(--hijau-gelap);border:1px solid var(--hijau);overflow-wrap:break-word}
   .label-status.diwakilkan{background:#fbf7e8;color:#5f4a0d;border-color:var(--emas)}
@@ -176,6 +178,7 @@
     <div class="kotak"><div class="nilai" id="angkaTotal">422</div><div class="label">Total Keseluruhan</div></div>
   </section>
   <div class="rincian-angka" id="rincianAngka">Hadir – · Diwakilkan –</div>
+  <div class="status-realtime" id="statusRealtime">● Menghubungkan…</div>
 
   <section class="banner-absensi menunggu sembunyi" id="bannerAbsensi" aria-live="polite">
     <div class="judul" id="bannerJudul">Memuat jadwal absensi…</div>
@@ -322,6 +325,8 @@
   var API = window.APPS_SCRIPT_URL || '';
   var state = null, tabAktif = 'sudah', token = sessionStorage.getItem('tokenAdmin') || '';
   var selisihJamServer = 0, statusAbsensiTerakhir = '';
+  var versiTerakhir = '', pollingJalan = false, pollingTimer = null, pollingGagal = 0;
+  var absenBerjalan = {}; // id -> true, cegah klik dobel + lindungi optimistis dari polling
   var $ = function(id){ return document.getElementById(id); };
   function pesan(teks, ok){
     var el = $('pesan'); el.textContent = teks; el.className = 'pesan ' + (ok ? 'ok' : 'err');
@@ -370,8 +375,80 @@
     apiGet({action:'state'}).then(function(d){
       if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
       if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
-      state = d; render();
+      state = d; render(); tandaiTerhubung(); jadwalkanPolling(5000);
     }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
+  }
+  // ---- Real-time: polling ringkas 5 detik (tab terlihat saja) ----
+  function tandaiTerhubung(){
+    pollingGagal = 0;
+    var el = $('statusRealtime');
+    if (el) {
+      el.className = 'status-realtime terhubung';
+      el.textContent = '● Terhubung · diperbarui ' +
+        new Date(Date.now() + selisihJamServer).toLocaleTimeString('id-ID',
+          {timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}).replace(/:/g,'.') + ' WIB';
+    }
+  }
+  function jadwalkanPolling(ms){
+    if (pollingTimer) clearTimeout(pollingTimer);
+    pollingTimer = setTimeout(pollingRingkas, ms);
+  }
+  function pollingRingkas(){
+    if (!state || document.hidden) { jadwalkanPolling(5000); return; }
+    if (pollingJalan) { jadwalkanPolling(1000); return; }
+    pollingJalan = true;
+    apiGet({action:'ringkas'}).then(function(d){
+      pollingJalan = false;
+      if (!d.ok) throw new Error(d.error || 'gagal');
+      if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
+      tandaiTerhubung();
+      if (d.versi !== versiTerakhir) { versiTerakhir = d.versi; terapkanRingkas(d); }
+      jadwalkanPolling(5000);
+    }).catch(function(){
+      pollingJalan = false;
+      pollingGagal++;
+      var el = $('statusRealtime');
+      if (el) { el.className = 'status-realtime'; el.textContent = '● Koneksi terputus, mencoba lagi…'; }
+      jadwalkanPolling(Math.min(30000, 5000 * Math.pow(2, pollingGagal - 1))); // backoff
+    });
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && state) jadwalkanPolling(300);
+  });
+  // Terapkan data ringkas ke state lokal tanpa memuat 422 peserta lagi.
+  function terapkanRingkas(d){
+    if (!state) return;
+    var peta = {};
+    (d.hadir || []).forEach(function(h){ peta[h[0]] = { status:h[1], waktu:h[2], pewakil:h[3] }; });
+    state.peserta.forEach(function(p){
+      if (absenBerjalan[p.id]) return; // optimistis belum dikonfirmasi, jangan ditimpa
+      var h = peta[p.id];
+      p.hadir = !!h; p.status = h ? h.status : ''; p.waktu = h ? h.waktu : ''; p.pewakil = h ? h.pewakil : '';
+    });
+    // Ringkasan hitung lokal (termasuk optimistis yang sedang berjalan)
+    var sudah = state.peserta.filter(function(p){ return p.hadir; }).length;
+    state.ringkasan = { sudah:sudah,
+      hadir: state.peserta.filter(function(p){ return p.status === 'Hadir'; }).length,
+      diwakilkan: state.peserta.filter(function(p){ return p.status === 'Diwakilkan'; }).length,
+      belum: state.peserta.length - sudah, total: state.peserta.length };
+    state.tanggal = d.tanggal;
+    if (d.pengumuman) state.pengumuman = d.pengumuman;
+    if (d.bahan) state.bahan = d.bahan;
+    if (d.sertifikat) state.sertifikat = d.sertifikat;
+    if (d.absensi) state.absensi = d.absensi;
+    // Jangan ganggu admin yang sedang mengetik di dashboard.
+    var mengetik = document.activeElement &&
+      /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
+      $('dashboardAdmin').contains(document.activeElement);
+    if (mengetik) { renderAngka(); renderBannerAbsensi(); renderCari(); renderDaftar(); renderSertifikat(); }
+    else render();
+  }
+  function renderAngka(){
+    $('angkaSudah').textContent = state.ringkasan.sudah;
+    $('angkaBelum').textContent = state.ringkasan.belum;
+    $('angkaTotal').textContent = state.ringkasan.total;
+    var r = rincianRingkasan(state);
+    $('rincianAngka').textContent = 'Hadir ' + r.hadir + ' · Diwakilkan ' + r.diwakilkan;
   }
   // ---- Jadwal buka/tutup absensi + countdown ----
   // Waktu jadwal dari admin (datetime-local) ditafsirkan Asia/Jakarta.
@@ -462,7 +539,7 @@
     var st = $('statusJadwal');
     if (st) st.textContent = 'Status saat ini: ' + judul + '.';
     // Status berubah (mis. countdown habis): segarkan tombol Hadir + data server.
-    if (statusAbsensiTerakhir && statusAbsensiTerakhir !== s.status) { renderCari(); muat(); }
+    if (statusAbsensiTerakhir && statusAbsensiTerakhir !== s.status) { renderCari(); jadwalkanPolling(300); }
     statusAbsensiTerakhir = s.status;
   }
   function render(){
@@ -545,25 +622,50 @@
     });
   }
   function absen(id, btn, statusKehadiran, pewakil, galat){
-    btn.disabled = true;
+    if (absenBerjalan[id]) return; // cegah klik dobel
+    var p = state.peserta.filter(function(x){ return x.id === id; })[0];
+    if (!p || p.hadir) return;
+    absenBerjalan[id] = true;
+    if (btn) btn.disabled = true;
+    // Optimistis: UI langsung berubah, konfirmasi server menyusul.
+    var jamLokal = new Date(Date.now() + selisihJamServer).toLocaleTimeString('id-ID',
+      {timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+    p.hadir = true; p.status = statusKehadiran; p.pewakil = pewakil || ''; p.waktu = jamLokal;
+    hitungUlangRingkasan(); renderAngka(); renderCari(); renderDaftar(); renderSertifikat();
     apiPost({action:'absen', peserta_id:id, status:statusKehadiran, pewakil:pewakil || ''}).then(function(d){
+      delete absenBerjalan[id];
       if (d.ok) {
-        var label = d.status_kehadiran === 'Diwakilkan'
-          ? 'Diwakilkan oleh ' + (String(d.pewakil || '').trim() || '-')
-          : 'Hadir';
-        pesan('Absensi tercatat (' + label + '). Terima kasih. Bahan dapat diunduh di bagian Download Bahan.', true);
-        muat();
+        p.waktu = d.waktu || p.waktu; p.status = d.status_kehadiran || p.status; p.pewakil = d.pewakil || '';
+        var label = p.status === 'Diwakilkan' ? 'Diwakilkan oleh ' + (String(p.pewakil).trim() || '-') : 'Hadir';
+        pesan('Absensi tercatat (' + label + '). Terima kasih. Bahan dapat diunduh di tab Bahan.', true);
+        renderAngka(); renderCari(); renderDaftar(); renderSertifikat();
+        jadwalkanPolling(800);
+      } else if (d.sudah_hadir) {
+        // Sudah tercatat di perangkat lain: tampilkan status server.
+        p.hadir = true; p.status = d.status_kehadiran || 'Hadir'; p.pewakil = d.pewakil || ''; p.waktu = d.waktu || p.waktu;
+        hitungUlangRingkasan(); renderAngka(); renderCari(); renderDaftar(); renderSertifikat();
+        pesan(d.error || 'Sudah melakukan absensi hari ini.', false);
       } else {
-        btn.disabled = false;
+        kembalikanOptimistis(p);
         if (galat) { galat.textContent = d.error || 'Gagal absensi'; galat.style.display = 'block'; }
         else pesan(d.error || 'Gagal absensi', false);
-        if (d.sudah_hadir) muat();
       }
     }).catch(function(e){
-      btn.disabled = false;
-      if (galat) { galat.textContent = 'Gagal terhubung: ' + e.message + ' — periksa internet, coba lagi.'; galat.style.display = 'block'; }
-      else pesan('Gagal: ' + e.message, false);
+      delete absenBerjalan[id];
+      kembalikanOptimistis(p);
+      pesan('Gagal terhubung: ' + e.message + ' — periksa internet, coba lagi.', false);
     });
+  }
+  function kembalikanOptimistis(p){
+    p.hadir = false; p.status = ''; p.pewakil = ''; p.waktu = '';
+    hitungUlangRingkasan(); renderAngka(); renderCari(); renderDaftar(); renderSertifikat();
+  }
+  function hitungUlangRingkasan(){
+    var sudah = state.peserta.filter(function(p){ return p.hadir; }).length;
+    state.ringkasan = { sudah:sudah,
+      hadir: state.peserta.filter(function(p){ return p.status === 'Hadir'; }).length,
+      diwakilkan: state.peserta.filter(function(p){ return p.status === 'Diwakilkan'; }).length,
+      belum: state.peserta.length - sudah, total: state.peserta.length };
   }
   function barisPeserta(p, admin){
     var kanan = p.hadir ? chipStatus(p) + ' ' + esc(p.waktu) : '';
