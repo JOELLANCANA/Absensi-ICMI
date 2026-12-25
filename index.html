@@ -30,6 +30,13 @@
   .hasil{border:1px solid var(--garis);border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
   .hasil .info small{color:var(--redup);display:block}
   .pesan{padding:12px;border-radius:10px;margin-bottom:16px;display:none}
+  .banner-absensi{border-radius:14px;padding:16px;margin-bottom:16px;text-align:center;border:1px solid var(--garis);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .banner-absensi .judul{font-size:1.1rem;font-weight:800}
+  .banner-absensi .countdown{font-size:2.2rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.15;margin-top:4px}
+  .banner-absensi .kecil{font-size:.85rem;opacity:.85}
+  .banner-absensi.menunggu{background:#fbf7e8;color:#6b5410;border-top:4px solid var(--emas)}
+  .banner-absensi.buka{background:#e2f2e9;color:var(--hijau-gelap);border-top:4px solid var(--hijau)}
+  .banner-absensi.tutup{background:#fdecea;color:var(--merah);border-top:4px solid var(--merah)}
   .pesan.ok{background:#e2f2e9;color:var(--hijau-gelap);display:block}
   .pesan.err{background:#fdecea;color:var(--merah);display:block}
   .tab{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -78,6 +85,12 @@
     <div class="kotak"><div class="nilai" id="angkaSudah">–</div><div class="label">Sudah Absensi</div></div>
     <div class="kotak"><div class="nilai" id="angkaBelum">–</div><div class="label">Belum Absensi</div></div>
     <div class="kotak"><div class="nilai" id="angkaTotal">421</div><div class="label">Total Keseluruhan</div></div>
+  </section>
+
+  <section class="banner-absensi menunggu sembunyi" id="bannerAbsensi" aria-live="polite">
+    <div class="judul" id="bannerJudul">Memuat jadwal absensi…</div>
+    <div class="countdown sembunyi" id="bannerCountdown">--:--:--</div>
+    <div class="kecil" id="bannerKecil"></div>
   </section>
 
   <section class="kartu">
@@ -141,6 +154,13 @@
     <div id="dashboardAdmin" class="sembunyi">
       <p><b>Dashboard Admin</b> — <span id="ringkasanAdmin"></span></p>
       <button type="button" id="btnReset" class="merah">Reset Absensi Hari Ini</button>
+      <h3 style="margin:20px 0 4px">Jadwal Absensi</h3>
+      <p style="color:var(--redup);margin:4px 0 0">Atur waktu buka/tutup absensi (WIB). Sebelum waktu buka, halaman utama menampilkan countdown. Kosongkan jadwal bila absensi dibuka terus. Nonaktifkan untuk menutup absensi manual kapan saja.</p>
+      <label>Absensi dibuka (mulai)</label><input type="datetime-local" id="abBuka">
+      <label>Absensi ditutup (selesai)</label><input type="datetime-local" id="abTutup">
+      <label><input type="checkbox" id="abAktif" style="width:auto"> Absensi aktif (buka sesuai jadwal)</label>
+      <button type="button" id="btnAbSimpan">Simpan Jadwal Absensi</button>
+      <p id="statusJadwal" style="color:var(--redup);margin:8px 0 0"></p>
       <h3 style="margin:20px 0 4px">Pengumuman</h3>
       <label>Judul</label><input id="pgJudul">
       <label>Isi</label><textarea id="pgIsi" rows="3"></textarea>
@@ -183,6 +203,7 @@
 (function(){
   var API = window.APPS_SCRIPT_URL || '';
   var state = null, tabAktif = 'sudah', token = sessionStorage.getItem('tokenAdmin') || '';
+  var selisihJamServer = 0, statusAbsensiTerakhir = '';
   var $ = function(id){ return document.getElementById(id); };
   function pesan(teks, ok){
     var el = $('pesan'); el.textContent = teks; el.className = 'pesan ' + (ok ? 'ok' : 'err');
@@ -208,8 +229,83 @@
     if (!siap()) return;
     apiGet({action:'state'}).then(function(d){
       if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
+      if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
       state = d; render();
     }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
+  }
+  // ---- Jadwal buka/tutup absensi + countdown ----
+  // Waktu jadwal dari admin (datetime-local) ditafsirkan Asia/Jakarta.
+  function parseWaktuJakarta(s){
+    if (!s) return null;
+    var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+    if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 7, +m[5], +(m[6] || 0)));
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function pukulWIB(d){
+    return d.toLocaleTimeString('id-ID', {timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit', hour12:false}).replace(':', '.');
+  }
+  function tanggalPukulWIB(d){
+    return d.toLocaleDateString('id-ID', {timeZone:'Asia/Jakarta', weekday:'long', day:'numeric', month:'long', year:'numeric'}) +
+      ' pukul ' + pukulWIB(d) + ' WIB';
+  }
+  function formatCountdown(ms){
+    var detik = Math.max(0, Math.ceil(ms / 1000));
+    var hari = Math.floor(detik / 86400); detik -= hari * 86400;
+    var jam = Math.floor(detik / 3600); detik -= jam * 3600;
+    var menit = Math.floor(detik / 60); detik -= menit * 60;
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    return (hari ? hari + ' hari ' : '') + pad(jam) + ':' + pad(menit) + ':' + pad(detik);
+  }
+  // status: 'belum' | 'buka' | 'tutup' | 'nonaktif' (backend lama tanpa
+  // pengaturan dianggap terbuka, banner disembunyikan).
+  function statusAbsensi(){
+    var ab = state && state.absensi;
+    if (!ab) return { status:'buka', terbuka:true, adaJadwal:false };
+    var sekarang = new Date(Date.now() + selisihJamServer);
+    var buka = parseWaktuJakarta(ab.absensi_buka);
+    var tutup = parseWaktuJakarta(ab.absensi_tutup);
+    var hasil = { buka:buka, tutup:tutup, sekarang:sekarang, adaJadwal:true };
+    if (!ab.absensi_aktif) { hasil.status = 'nonaktif'; hasil.terbuka = false; }
+    else if (buka && sekarang < buka) { hasil.status = 'belum'; hasil.terbuka = false; }
+    else if (tutup && sekarang > tutup) { hasil.status = 'tutup'; hasil.terbuka = false; }
+    else { hasil.status = 'buka'; hasil.terbuka = true; }
+    return hasil;
+  }
+  function renderBannerAbsensi(){
+    if (!state) return;
+    var banner = $('bannerAbsensi'), s = statusAbsensi();
+    if (!s.adaJadwal) { banner.className = 'banner-absensi sembunyi'; return; }
+    var judul = '', kecil = '', target = null, kelas = '';
+    if (s.status === 'belum') {
+      kelas = 'menunggu'; target = s.buka;
+      judul = 'Absensi akan dibuka pukul ' + pukulWIB(s.buka) + ' WIB';
+      kecil = tanggalPukulWIB(s.buka);
+    } else if (s.status === 'buka') {
+      kelas = 'buka';
+      judul = 'Absensi dibuka' + (s.tutup ? ', ditutup pukul ' + pukulWIB(s.tutup) + ' WIB' : '');
+      kecil = s.tutup ? 'Ditutup ' + tanggalPukulWIB(s.tutup) : 'Silakan cari nama Anda lalu klik Hadir.';
+      target = s.tutup;
+    } else if (s.status === 'tutup') {
+      kelas = 'tutup';
+      judul = 'Absensi sudah ditutup';
+      kecil = 'Ditutup ' + tanggalPukulWIB(s.tutup) + '.';
+    } else {
+      kelas = 'tutup';
+      judul = 'Absensi ditutup oleh admin';
+      kecil = 'Silakan tunggu pengumuman admin.';
+    }
+    banner.className = 'banner-absensi ' + kelas;
+    $('bannerJudul').textContent = judul;
+    $('bannerKecil').textContent = kecil;
+    var cd = $('bannerCountdown');
+    if (target) { cd.className = 'countdown'; cd.textContent = formatCountdown(target - s.sekarang); }
+    else cd.className = 'countdown sembunyi';
+    var st = $('statusJadwal');
+    if (st) st.textContent = 'Status saat ini: ' + judul + '.';
+    // Status berubah (mis. countdown habis): segarkan tombol Hadir + data server.
+    if (statusAbsensiTerakhir && statusAbsensiTerakhir !== s.status) { renderCari(); muat(); }
+    statusAbsensiTerakhir = s.status;
   }
   function render(){
     $('tanggalHariIni').textContent = state.tanggal;
@@ -228,7 +324,7 @@
       return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(b.tanggal) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
-    renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
+    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -237,10 +333,11 @@
     var cocok = state.peserta.filter(function(p){
       return (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
     }).slice(0, unit ? 100 : 20);
+    var terbuka = statusAbsensi().terbuka;
     $('hasilCari').innerHTML = cocok.length ? cocok.map(function(p){
       var tombol = p.hadir
         ? '<span style="color:var(--hijau);font-weight:700">Sudah hadir ' + esc(p.waktu) + '</span>'
-        : '<button class="kecil" data-hadir="' + p.id + '">Hadir</button>';
+        : '<button class="kecil" data-hadir="' + p.id + '"' + (terbuka ? '' : ' disabled title="Absensi belum dibuka / sudah ditutup"') + '>Hadir</button>';
       return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>' + tombol + '</div>';
     }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan dalam daftar SK.</p>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-hadir]'), function(b){
@@ -280,6 +377,10 @@
     $('tabRekap').className = token ? (tabAktif === 'rekap' ? 'aktif' : '') : 'sembunyi';
     if (!token && tabAktif === 'rekap') setTab('sudah');
     if (!token || !state) return;
+    var ab = state.absensi || {};
+    if (document.activeElement !== $('abBuka')) $('abBuka').value = ab.absensi_buka || '';
+    if (document.activeElement !== $('abTutup')) $('abTutup').value = ab.absensi_tutup || '';
+    $('abAktif').checked = ab.absensi_aktif !== false;
     $('adminPengumuman').innerHTML = state.pengumuman.map(function(p){
       return '<div class="hasil"><div class="info"><b>' + esc(p.judul) + '</b><small>' + esc(p.isi) + '</small></div>' +
         '<button class="kecil abu" data-pg-ubah="' + p.id + '">Ubah</button>' +
@@ -375,6 +476,13 @@
   $('btnLogout').onclick = function(){ token = ''; sessionStorage.removeItem('tokenAdmin'); render(); };
   $('btnReset').onclick = function(){
     if (confirm('Reset semua absensi hari ini?')) aksiAdmin({action:'reset_hari'});
+  };
+  $('btnAbSimpan').onclick = function(){
+    if (!token) return;
+    var buka = $('abBuka').value, tutup = $('abTutup').value;
+    if (buka && tutup && buka >= tutup) { pesan('Waktu tutup harus setelah waktu buka.', false); return; }
+    aksiAdmin({ action:'absensi_simpan', absensi_buka:buka, absensi_tutup:tutup,
+                absensi_aktif:$('abAktif').checked });
   };
   $('btnPgTambah').onclick = function(){
     aksiAdmin({action:'pengumuman_tambah', judul:$('pgJudul').value, isi:$('pgIsi').value})
@@ -543,6 +651,7 @@
     };
     reader.readAsDataURL(f);
   };
+  setInterval(renderBannerAbsensi, 1000);
   muat();
 })();
 </script>

@@ -50,6 +50,8 @@ function setup() {
   if (b.getLastRow() === 0) b.getRange(1,1,1,5).setValues([['id','nama_file','jenis','url','tanggal']]);
   var st = sheet_('Sertifikat');
   if (st.getLastRow() === 0) st.getRange(1,1,1,2).setValues([['kunci','nilai']]);
+  var pg2 = sheet_('Pengaturan');
+  if (pg2.getLastRow() === 0) pg2.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
@@ -84,7 +86,9 @@ function state_(tanggal) {
     bahan: rows_(sheet_('Bahan')).map(function(r){
       return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:String(r[4]) };
     }).reverse(),
-    sertifikat: pengaturanSertifikat_()
+    sertifikat: pengaturanSertifikat_(),
+    absensi: statusAbsensi_(),
+    sekarang: new Date().toISOString()
   };
 }
 
@@ -103,6 +107,9 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents || '{}');
     var a = body.action;
     if (a === 'absen') {
+      var statusAbs = statusAbsensi_();
+      if (!statusAbs.terbuka)
+        return json_({ ok:false, absensi_tutup:true, error:statusAbs.pesan });
       var id = Number(body.peserta_id);
       var ada = daftarPeserta_().some(function(p){ return p.id === id; });
       if (!ada) return json_({ ok:false, error:'Nama tidak ada dalam daftar SK' });
@@ -151,6 +158,7 @@ function doPost(e) {
     }
     if (a === 'bahan_hapus') return json_(hapusBaris_('Bahan', body.id));
     if (a === 'uploadBahan') return json_(uploadBahan_(body));
+    if (a === 'absensi_simpan') return json_(simpanAbsensi_(body));
     if (a === 'sertifikat_simpan') return json_(simpanSertifikat_(body));
     if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
     return json_({ ok:false, error:'Aksi tidak dikenal' });
@@ -257,4 +265,82 @@ function uploadTemplateSertifikat_(body) {
   var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w2000';
   setPengaturanSertifikat_({ template_url: url });
   return { ok:true, template_url:url, sertifikat: pengaturanSertifikat_() };
+}
+
+// ---- Jadwal Buka/Tutup Absensi ----
+// Pengaturan disimpan di sheet Pengaturan (kunci,nilai):
+// absensi_buka (datetime mulai), absensi_tutup (datetime selesai),
+// absensi_aktif (manual buka/tutup). Waktu diisi admin lewat
+// datetime-local dan ditafsirkan sebagai Asia/Jakarta (WIB, UTC+7).
+// Belum pernah diatur = absensi terbuka seperti biasa (tanpa jadwal).
+function pengaturanAbsensi_() {
+  var out = { absensi_buka:'', absensi_tutup:'', absensi_aktif:true };
+  rows_(sheet_('Pengaturan')).forEach(function(r){
+    var k = String(r[0]);
+    if (k === 'absensi_buka' || k === 'absensi_tutup') out[k] = String(r[1] || '');
+    if (k === 'absensi_aktif') out.absensi_aktif = (String(r[1]) === 'true' || r[1] === true);
+  });
+  return out;
+}
+function setPengaturanAbsensi_(obj) {
+  var sh = sheet_('Pengaturan');
+  if (sh.getLastRow() === 0) sh.getRange(1,1,1,2).setValues([['kunci','nilai']]);
+  var v = sh.getDataRange().getValues(), baris = {};
+  for (var i = 1; i < v.length; i++) baris[String(v[i][0])] = i + 1;
+  Object.keys(obj).forEach(function(k){
+    if (baris[k]) sh.getRange(baris[k], 2).setValue(obj[k]);
+    else sh.appendRow([k, obj[k]]);
+  });
+}
+// "2026-12-26T08:30" (datetime-local) ditafsirkan Asia/Jakarta.
+function parseWaktuJakarta_(s) {
+  s = String(s || '').trim();
+  if (!s) return null;
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 7, +m[5], +(m[6] || 0)));
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+function formatPukul_(d) { return Utilities.formatDate(d, TZ, 'HH.mm'); }
+function formatTanggalPukul_(d) {
+  return Utilities.formatDate(d, TZ, 'dd-MM-yyyy') + ' pukul ' + formatPukul_(d) + ' WIB';
+}
+// status: 'belum' | 'buka' | 'tutup' | 'nonaktif'
+function statusAbsensi_(sekarang) {
+  var p = pengaturanAbsensi_();
+  var now = sekarang || new Date();
+  var buka = parseWaktuJakarta_(p.absensi_buka);
+  var tutup = parseWaktuJakarta_(p.absensi_tutup);
+  var hasil = { absensi_buka:p.absensi_buka, absensi_tutup:p.absensi_tutup,
+                absensi_aktif:p.absensi_aktif, status:'buka', terbuka:true,
+                pesan:'Absensi dibuka.' };
+  if (!p.absensi_aktif) {
+    hasil.status = 'nonaktif'; hasil.terbuka = false;
+    hasil.pesan = 'Absensi ditutup oleh admin.';
+  } else if (buka && now < buka) {
+    hasil.status = 'belum'; hasil.terbuka = false;
+    hasil.pesan = 'Absensi belum dibuka, dibuka pukul ' + formatPukul_(buka) +
+                  ' WIB (' + formatTanggalPukul_(buka) + ').';
+  } else if (tutup && now > tutup) {
+    hasil.status = 'tutup'; hasil.terbuka = false;
+    hasil.pesan = 'Absensi sudah ditutup pukul ' + formatPukul_(tutup) +
+                  ' WIB (' + formatTanggalPukul_(tutup) + ').';
+  } else if (tutup) {
+    hasil.pesan = 'Absensi dibuka, ditutup pukul ' + formatPukul_(tutup) +
+                  ' WIB (' + formatTanggalPukul_(tutup) + ').';
+  }
+  return hasil;
+}
+function simpanAbsensi_(body) {
+  var buka = String(body.absensi_buka || ''), tutup = String(body.absensi_tutup || '');
+  var dBuka = parseWaktuJakarta_(buka), dTutup = parseWaktuJakarta_(tutup);
+  if (buka && !dBuka) return { ok:false, error:'Waktu buka absensi tidak valid.' };
+  if (tutup && !dTutup) return { ok:false, error:'Waktu tutup absensi tidak valid.' };
+  if (dBuka && dTutup && dBuka >= dTutup)
+    return { ok:false, error:'Waktu tutup harus setelah waktu buka.' };
+  setPengaturanAbsensi_({
+    absensi_buka: buka, absensi_tutup: tutup,
+    absensi_aktif: body.absensi_aktif ? 'true' : 'false'
+  });
+  return { ok:true, absensi: statusAbsensi_() };
 }

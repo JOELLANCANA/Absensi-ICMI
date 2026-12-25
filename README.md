@@ -92,6 +92,27 @@ vercel-app/
 - Mengubah `Code.gs`: Deploy → Manage deployments → edit → New
   version, agar URL tetap sama.
 
+## Jadwal Buka/Tutup Absensi + Countdown
+
+- Admin (dashboard → **Jadwal Absensi**): atur waktu **dibuka** dan
+  **ditutup** (WIB), centang **Absensi aktif**, lalu simpan.
+  Kosongkan jadwal bila absensi dibuka terus; hilangkan centang aktif
+  untuk menutup absensi manual kapan saja.
+- Halaman utama menampilkan banner status: sebelum dibuka —
+  "Absensi akan dibuka pukul 08.30 WIB" dengan **countdown**
+  jam:menit:detik yang berjalan tiap detik; saat dibuka — countdown
+  menuju waktu tutup; setelah ditutup/nonaktif — pesan ditutup.
+  Tombol **Hadir** nonaktif di luar jadwal, dan server Apps Script
+  juga menolak absensi di luar jadwal.
+- Pengaturan tersimpan di sheet **Pengaturan** (kunci,nilai):
+  `absensi_buka`, `absensi_tutup`, `absensi_aktif`. Belum pernah
+  diatur = absensi terbuka seperti biasa.
+- **Penting:** setelah update ini, deploy ulang Apps Script versi
+  baru agar jadwal/countdown aktif — **Deploy → Manage deployments →
+  Edit (pensil) → Version: New version → Deploy** (URL `/exec` tetap
+  sama). Tanpa deploy ulang, absensi tetap berjalan seperti semula
+  dan banner jadwal tidak tampil.
+
 ## Generator Sertifikat
 
 - Admin (dashboard → Generator Sertifikat): upload template gambar
