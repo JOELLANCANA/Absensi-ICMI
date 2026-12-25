@@ -131,3 +131,24 @@ vercel-app/
   baru agar sheet/aksi sertifikat aktif — **Deploy → Manage
   deployments → Edit (pensil) → Version: New version → Deploy**
   (URL `/exec` tetap sama), dan izinkan akses Drive bila diminta.
+
+## Opsi Hadir / Diwakilkan saat QR Dipindai
+
+- QR dipindai (scanner panitia di dashboard, kode manual, atau landing
+  `?qr=` di HP yang login admin) TIDAK langsung mencatat: kartu peserta
+  tampil dengan dua tombol besar **✅ Hadir** (langsung catat) dan
+  **👥 Diwakilkan** (membuka kolom **Nama yang mewakili** — wajib diisi —
+  lalu tombol **Simpan**). Sudah tercatat → tampil status sebelumnya
+  tanpa tombol; di luar jadwal → pesan jadwal tanpa tombol.
+- Status + nama pewakil tersimpan di sheet **Kehadiran** (kolom
+  `status`, `pewakil`; data lama tanpa status dianggap Hadir) dan tampil
+  di daftar Sudah, rekap, laporan print, dan CSV admin sebagai
+  **"Diwakilkan oleh <nama>"**. Angka halaman utama menampilkan
+  Sudah/Belum/Total plus rincian "Hadir X · Diwakilkan Y".
+- Server menolak status selain Hadir/Diwakilkan dan Diwakilkan tanpa
+  nama pewakil. Peserta Diwakilkan tetap tercatat absensi dan dapat
+  generate sertifikat.
+- **Penting:** setelah update ini, deploy ulang Apps Script versi baru
+  agar opsi status/pewakil aktif — **Deploy → Manage deployments →
+  Edit (pensil) → Version: New version → Deploy** (URL `/exec` tetap
+  sama).

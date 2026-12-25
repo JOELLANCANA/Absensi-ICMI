@@ -49,7 +49,11 @@ function setup() {
   p.getRange(2,1,PESERTA_AWAL.length,4).setValues(PESERTA_AWAL);
   p.setFrozenRows(1);
   var k = sheet_('Kehadiran');
-  if (k.getLastRow() === 0) k.getRange(1,1,1,3).setValues([['peserta_id','tanggal','waktu']]);
+  if (k.getLastRow() === 0) k.getRange(1,1,1,5).setValues([['peserta_id','tanggal','waktu','status','pewakil']]);
+  else { // migrasi sheet lama: tambah kolom status + pewakil bila belum ada
+    if (!k.getRange(1,4).getValue()) k.getRange(1,4).setValue('status');
+    if (!k.getRange(1,5).getValue()) k.getRange(1,5).setValue('pewakil');
+  }
   var pg = sheet_('Pengumuman');
   if (pg.getLastRow() === 0) pg.getRange(1,1,1,4).setValues([['id','judul','isi','tanggal']]);
   var b = sheet_('Bahan');
@@ -66,11 +70,41 @@ function daftarPeserta_() {
     return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]) };
   });
 }
+// Status kehadiran: hanya 'Hadir' atau 'Diwakilkan'. Kosong (data lama
+// sebelum kolom status ada, atau tidak dikirim) dianggap 'Hadir'.
+// Nilai lain -> null (tidak valid).
+function normalisasiStatus_(s) {
+  if (s === undefined || s === null || String(s).trim() === '') return 'Hadir';
+  var v = String(s).trim().toLowerCase();
+  if (v === 'hadir') return 'Hadir';
+  if (v === 'diwakilkan') return 'Diwakilkan';
+  return null;
+}
+// Label tampil: 'Hadir' / 'Diwakilkan oleh <nama pewakil>'.
+function labelStatus_(status, pewakil) {
+  return status === 'Diwakilkan'
+    ? 'Diwakilkan oleh ' + (String(pewakil || '').trim() || '-')
+    : 'Hadir';
+}
+// Validasi status + pewakil dari body. Mengembalikan {status, pewakil}
+// atau {error} bila status tidak valid / Diwakilkan tanpa nama pewakil.
+function validasiStatusKehadiran_(body) {
+  var status = normalisasiStatus_(body.status);
+  if (!status) return { error:'Status kehadiran tidak valid. Pilih Hadir atau Diwakilkan.' };
+  var pewakil = String(body.pewakil || '').trim().slice(0, 100);
+  if (status === 'Diwakilkan' && !pewakil)
+    return { error:'Nama yang mewakili wajib diisi untuk status Diwakilkan.' };
+  return { status:status, pewakil: status === 'Diwakilkan' ? pewakil : '' };
+}
 function kehadiranTanggal_(tanggal) {
   var map = {};
   rows_(sheet_('Kehadiran')).forEach(function(r){
     var t = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd') : String(r[1]);
-    if (t === tanggal) map[Number(r[0])] = String(r[2]);
+    if (t === tanggal) map[Number(r[0])] = {
+      waktu: String(r[2]),
+      status: normalisasiStatus_(r[3]) || 'Hadir', // data lama tanpa status = Hadir
+      pewakil: String(r[4] || '')
+    };
   });
   return map;
 }
@@ -79,13 +113,18 @@ function state_(tanggal) {
   var hadir = kehadiranTanggal_(tanggal);
   var peserta = daftarPeserta_().map(function(p){
     p.hadir = Object.prototype.hasOwnProperty.call(hadir, p.id);
-    p.waktu = p.hadir ? hadir[p.id] : '';
+    p.waktu = p.hadir ? hadir[p.id].waktu : '';
+    p.status = p.hadir ? hadir[p.id].status : ''; // 'Hadir' | 'Diwakilkan' | ''
+    p.pewakil = p.hadir ? hadir[p.id].pewakil : '';
     return p;
   });
   var sudah = peserta.filter(function(p){ return p.hadir; }).length;
+  var jmlHadir = peserta.filter(function(p){ return p.status === 'Hadir'; }).length;
+  var jmlDiwakilkan = peserta.filter(function(p){ return p.status === 'Diwakilkan'; }).length;
   return {
     ok:true, tanggal:tanggal, peserta:peserta,
-    ringkasan:{ sudah:sudah, belum:peserta.length - sudah, total:peserta.length },
+    ringkasan:{ sudah:sudah, hadir:jmlHadir, diwakilkan:jmlDiwakilkan,
+                belum:peserta.length - sudah, total:peserta.length },
     pengumuman: rows_(sheet_('Pengumuman')).map(function(r){
       return { id:Number(r[0]), judul:String(r[1]), isi:String(r[2]), tanggal:String(r[3]) };
     }).reverse(),
@@ -119,16 +158,22 @@ function doPost(e) {
       var id = Number(body.peserta_id);
       var ada = daftarPeserta_().some(function(p){ return p.id === id; });
       if (!ada) return json_({ ok:false, error:'Nama tidak ada dalam daftar SK' });
+      var vs = validasiStatusKehadiran_(body);
+      if (vs.error) return json_({ ok:false, error:vs.error });
       var tgl = hariIni_();
-      if (kehadiranTanggal_(tgl)[id]) return json_({ ok:false, sudah_hadir:true, error:'Sudah melakukan absensi hari ini' });
-      sheet_('Kehadiran').appendRow([id, tgl, jamSekarang_()]);
-      return json_({ ok:true, tanggal:tgl });
+      var prev = kehadiranTanggal_(tgl)[id];
+      if (prev) return json_({ ok:false, sudah_hadir:true, status_kehadiran:prev.status, pewakil:prev.pewakil, waktu:prev.waktu,
+        error:'Sudah melakukan absensi hari ini (' + labelStatus_(prev.status, prev.pewakil) + ') pukul ' + prev.waktu });
+      var jam = jamSekarang_();
+      sheet_('Kehadiran').appendRow([id, tgl, jam, vs.status, vs.pewakil]);
+      return json_({ ok:true, tanggal:tgl, waktu:jam, status_kehadiran:vs.status, pewakil:vs.pewakil });
     }
     if (a === 'qr_kode' && !body.peserta_ids) return json_(qrKode_(body));
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
     if (a === 'qr_kode') return json_(qrKodeBatch_(body)); // batch badge: admin
+    if (a === 'qr_cek') return json_(qrCek_(body)); // periksa QR sebelum opsi Hadir/Diwakilkan
     if (a === 'qr_absen') return json_(qrAbsen_(body));
     if (a === 'batalkan') { // atur absensi: hapus kehadiran 1 peserta pada tanggal
       var sh = sheet_('Kehadiran'), v = sh.getDataRange().getValues();
@@ -208,24 +253,49 @@ function qrKodeBatch_(body) {
     .map(function(p){ return { id:p.id, nama:p.nama, jabatan:p.jabatan, unit:p.unit, kode:qrKodePeserta_(p) }; });
   return { ok:true, daftar:hasil };
 }
-// Scan panitia (token admin/panitia): validasi checksum + jadwal + anti dobel.
-// doPost sudah memegang LockService, jadi scan bersamaan di banyak meja aman.
-function qrAbsen_(body) {
-  var kode = String(body.kode || '').trim().toUpperCase();
-  var m = kode.match(/^ICMI1\.(\d+)\.([0-9A-F]{10})$/);
-  if (!m) return { ok:false, status:'tidak_valid', error:'QR tidak dikenal. Pastikan QR peserta Mukerwil ICMI Aceh.' };
-  var id = Number(m[1]);
-  var p = daftarPeserta_().filter(function(x){ return x.id === id; })[0];
-  if (!p) return { ok:false, status:'tidak_valid', error:'Peserta tidak ada dalam daftar SK.' };
-  if (qrChecksum_(p) !== m[2]) return { ok:false, status:'tidak_valid', peserta:p, error:'Kode QR tidak valid (checksum salah).' };
+// Validasi kode QR -> peserta, atau {error} bila tidak dikenal/palsu.
+function qrPesertaDariKode_(kode) {
+  var m = String(kode || '').trim().toUpperCase().match(/^ICMI1\.(\d+)\.([0-9A-F]{10})$/);
+  if (!m) return { error:'QR tidak dikenal. Pastikan QR peserta Mukerwil ICMI Aceh.' };
+  var p = daftarPeserta_().filter(function(x){ return x.id === Number(m[1]); })[0];
+  if (!p) return { error:'Peserta tidak ada dalam daftar SK.' };
+  if (qrChecksum_(p) !== m[2]) return { peserta:p, error:'Kode QR tidak valid (checksum salah).' };
+  return { peserta:p };
+}
+// Periksa QR hasil scan TANPA mencatat: frontend menampilkan kartu peserta
+// + opsi Hadir / Diwakilkan hanya bila status 'siap'. Sudah tercatat ->
+// status sebelumnya; di luar jadwal -> pesan jadwal. Token admin/panitia.
+function qrCek_(body) {
+  var hasil = qrPesertaDariKode_(body.kode);
+  if (hasil.error) return { ok:false, status:'tidak_valid', peserta:hasil.peserta, error:hasil.error };
+  var p = hasil.peserta;
+  var prev = kehadiranTanggal_(hariIni_())[p.id];
+  if (prev) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:prev.waktu,
+                     status_kehadiran:prev.status, pewakil:prev.pewakil,
+                     error:'Sudah absensi hari ini (' + labelStatus_(prev.status, prev.pewakil) + ') pukul ' + prev.waktu };
   var statusAbs = statusAbsensi_();
   if (!statusAbs.terbuka) return { ok:false, status:'tutup', peserta:p, error:statusAbs.pesan };
-  var tgl = hariIni_(), hadir = kehadiranTanggal_(tgl)[id];
-  if (hadir) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:hadir,
-                       error:'Sudah absensi hari ini pukul ' + hadir };
+  return { ok:true, status:'siap', peserta:p };
+}
+// Scan panitia (token admin/panitia): validasi checksum + jadwal + anti dobel
+// + status Hadir/Diwakilkan (Diwakilkan wajib nama pewakil).
+// doPost sudah memegang LockService, jadi scan bersamaan di banyak meja aman.
+function qrAbsen_(body) {
+  var hasil = qrPesertaDariKode_(body.kode);
+  if (hasil.error) return { ok:false, status:'tidak_valid', peserta:hasil.peserta, error:hasil.error };
+  var p = hasil.peserta;
+  var statusAbs = statusAbsensi_();
+  if (!statusAbs.terbuka) return { ok:false, status:'tutup', peserta:p, error:statusAbs.pesan };
+  var tgl = hariIni_(), prev = kehadiranTanggal_(tgl)[p.id];
+  if (prev) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:prev.waktu,
+                       status_kehadiran:prev.status, pewakil:prev.pewakil,
+                       error:'Sudah absensi hari ini (' + labelStatus_(prev.status, prev.pewakil) + ') pukul ' + prev.waktu };
+  var vs = validasiStatusKehadiran_(body);
+  if (vs.error) return { ok:false, status:'status_tidak_valid', peserta:p, error:vs.error };
   var jam = jamSekarang_();
-  sheet_('Kehadiran').appendRow([id, tgl, jam]);
-  return { ok:true, status:'hadir', peserta:p, tanggal:tgl, waktu:jam };
+  sheet_('Kehadiran').appendRow([p.id, tgl, jam, vs.status, vs.pewakil]);
+  return { ok:true, status:'hadir', peserta:p, tanggal:tgl, waktu:jam,
+           status_kehadiran:vs.status, pewakil:vs.pewakil };
 }
 
 // Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
