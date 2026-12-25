@@ -1,7 +1,7 @@
 # Absensi Online ICMI Koordinator Wilayah Aceh
 
 Absensi online Pengurus ICMI Koordinator Wilayah Aceh Periode 2026–2031.
-Hanya **421 nama** dalam SK MPP ICMI Nomor 041/SKO-P/ICMI/10/2026 yang
+Hanya **422 nama** dalam SK MPP ICMI Nomor 041/SKO-P/ICMI/10/2026 yang
 dapat absensi — peserta memilih namanya dari daftar (tidak ada input
 nama bebas), satu nama satu kali per hari (Asia/Jakarta). Yang sudah
 hadir otomatis berpindah dari **Belum Absensi** ke **Sudah Absensi**;
@@ -25,7 +25,7 @@ Teknologi (semua gratis): frontend statis di **Vercel**, backend
 3. **Project Settings → Script Properties → Add script property**:
    `ADMIN_TOKEN` = token rahasia pilihan Anda (untuk login admin).
 4. Kembali ke editor, pilih fungsi **`setup`**, klik **Run**, izinkan
-   akses. Sheet `Peserta` (421 nama), `Kehadiran`, `Pengumuman`, dan
+   akses. Sheet `Peserta` (422 nama), `Kehadiran`, `Pengumuman`, dan
    `Bahan` dibuat otomatis.
 
 ### 2. Deploy Web App
@@ -81,7 +81,7 @@ vercel-app/
 ├── vercel.json           # cleanUrls
 ├── README.md
 └── apps-script/
-    └── Code.gs           # backend Apps Script + 421 peserta tertanam
+    └── Code.gs           # backend Apps Script + 422 peserta tertanam
 ```
 
 ## Catatan
@@ -144,7 +144,7 @@ vercel-app/
   dapat print poster QR besar (judul ICMI Koordinator Wilayah Aceh,
   QR, alamat situs) untuk ditempel di lokasi acara.
 - Absensi manual: peserta memilih **unit → nama muncul** (atau cari
-  nama; hanya 421 nama SK), lalu memilih **✅ Hadir** (langsung
+  nama; hanya 422 nama SK), lalu memilih **✅ Hadir** (langsung
   tercatat) atau **👥 Diwakilkan** (muncul kolom **Nama yang
   mewakili** — wajib diisi — lalu tombol **Simpan**). Sudah tercatat
   → tampil status sebelumnya; di luar jadwal tombol nonaktif dan
