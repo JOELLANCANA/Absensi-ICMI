@@ -375,6 +375,24 @@
     return d.toLocaleDateString('id-ID', {timeZone:'Asia/Jakarta', weekday:'long', day:'numeric', month:'long', year:'numeric'}) +
       ' pukul ' + pukulWIB(d) + ' WIB';
   }
+
+  // Format tanggal tampilan Indonesia (WIB): "Jumat, 25 Desember 2026"
+  // (+ " pukul 08.30 WIB" bila ada jamnya). Jaring pengaman: string GMT lama
+  // dari backend lama ("Fri Dec 25 2026 ... GMT+0700 (Waktu Indochina)")
+  // di-parse lalu diformat ulang; teks Indonesia yang sudah rapi dibiarkan.
+  function formatTanggalWIB(nilai){
+    if (!nilai) return '';
+    var teks = String(nilai).trim();
+    if (/^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),/.test(teks)) return teks;
+    var d = null, m = teks.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+    if (m) d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], (+(m[4] || 0)) - 7, +(m[5] || 0)));
+    else { var coba = new Date(teks); if (!isNaN(coba.getTime())) d = coba; }
+    if (!d) return teks;
+    var hasil = d.toLocaleDateString('id-ID', {timeZone:'Asia/Jakarta', weekday:'long', day:'numeric', month:'long', year:'numeric'});
+    var jam = pukulWIB(d);
+    if (jam !== '00.00') hasil += ' pukul ' + jam + ' WIB';
+    return hasil;
+  }
   function formatCountdown(ms){
     var detik = Math.max(0, Math.ceil(ms / 1000));
     var hari = Math.floor(detik / 86400); detik -= hari * 86400;
@@ -434,7 +452,7 @@
     statusAbsensiTerakhir = s.status;
   }
   function render(){
-    $('tanggalHariIni').textContent = state.tanggal;
+    $('tanggalHariIni').textContent = formatTanggalWIB(state.tanggal);
     $('angkaSudah').textContent = state.ringkasan.sudah;
     $('angkaBelum').textContent = state.ringkasan.belum;
     $('angkaTotal').textContent = state.ringkasan.total;
@@ -447,10 +465,10 @@
     sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
     sel.value = nilai;
     $('daftarPengumuman').innerHTML = state.pengumuman.length ? state.pengumuman.map(function(p){
-      return '<div class="pengumuman"><b>' + esc(p.judul) + '</b>' + esc(p.isi) + '<small style="display:block;color:var(--redup)">' + esc(p.tanggal) + '</small></div>';
+      return '<div class="pengumuman"><b>' + esc(p.judul) + '</b>' + esc(p.isi) + '<small style="display:block;color:var(--redup)">' + esc(formatTanggalWIB(p.tanggal)) + '</small></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada pengumuman.</p>';
     $('daftarBahan').innerHTML = state.bahan.length ? state.bahan.map(function(b){
-      return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(b.tanggal) + '</small></div>' +
+      return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(formatTanggalWIB(b.tanggal)) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
     renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
@@ -646,7 +664,7 @@
     var rincianPrint = rincianRingkasan(d);
     $('laporanCetak').innerHTML =
       '<h1>ICMI Koordinator Wilayah Aceh</h1>' +
-      '<h2>Laporan Kehadiran — ' + esc(d.tanggal) + '</h2>' +
+      '<h2>Laporan Kehadiran — ' + esc(formatTanggalWIB(d.tanggal)) + '</h2>' +
       '<p class="ringkasan">Sudah Absensi: <b>' + d.ringkasan.sudah + '</b> (Hadir: <b>' + rincianPrint.hadir +
         '</b> · Diwakilkan: <b>' + rincianPrint.diwakilkan + '</b>) &nbsp;·&nbsp; Belum Absensi: <b>' +
         d.ringkasan.belum + '</b> &nbsp;·&nbsp; Total Keseluruhan: <b>' + d.ringkasan.total + '</b></p>' +
@@ -719,19 +737,20 @@
   function jendelaSertifikat(){
     var st = (state && state.sertifikat) || {};
     var sekarang = new Date();
-    var mulai = st.mulai ? new Date(st.mulai) : null;
-    var selesai = st.selesai ? new Date(st.selesai) : null;
+    var mulai = parseWaktuJakarta(st.mulai);
+    var selesai = parseWaktuJakarta(st.selesai);
     if (!st.aktif) return { buka:false, pesan:'Generator sertifikat belum dibuka admin.' };
     if (!st.template_url) return { buka:false, pesan:'Generator sertifikat belum dibuka admin (template belum dipasang).' };
-    if (mulai && sekarang < mulai) return { buka:false, pesan:'Generator sertifikat dibuka ' + mulai.toLocaleString('id-ID') + ' dan ditutup ' + (selesai ? selesai.toLocaleString('id-ID') : '-') + '.' };
-    if (selesai && sekarang > selesai) return { buka:false, pesan:'Generator sertifikat sudah ditutup ' + selesai.toLocaleString('id-ID') + '.' };
-    return { buka:true, pesan:'Generator sertifikat dibuka sampai ' + (selesai ? selesai.toLocaleString('id-ID') : 'waktu yang ditentukan admin') + '. Hanya nama yang sudah absensi yang dapat generate.' };
+    if (mulai && sekarang < mulai) return { buka:false, pesan:'Generator sertifikat dibuka ' + tanggalPukulWIB(mulai) + ' dan ditutup ' + (selesai ? tanggalPukulWIB(selesai) : '-') + '.' };
+    if (selesai && sekarang > selesai) return { buka:false, pesan:'Generator sertifikat sudah ditutup ' + tanggalPukulWIB(selesai) + '.' };
+    return { buka:true, pesan:'Generator sertifikat dibuka sampai ' + (selesai ? tanggalPukulWIB(selesai) : 'waktu yang ditentukan admin') + '. Hanya nama yang sudah absensi yang dapat generate.' };
   }
   function renderSertifikat(){
     if (!state) return;
     var st = state.sertifikat || {};
     var j = jendelaSertifikat();
-    $('infoSertifikat').textContent = (st.judul_kegiatan ? st.judul_kegiatan + ' — ' : '') + j.pesan;
+    $('infoSertifikat').textContent = (st.judul_kegiatan ? st.judul_kegiatan + ' — ' : '') +
+      ((st.tanggal_kegiatan_tampil || st.tanggal_kegiatan) ? formatTanggalWIB(st.tanggal_kegiatan_tampil || st.tanggal_kegiatan) + '. ' : '') + j.pesan;
     var units = [], sel = $('sertUnit'), nilai = sel.value;
     state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
     sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');

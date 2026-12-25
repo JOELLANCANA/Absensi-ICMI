@@ -22,6 +22,38 @@ function sheet_(nama) {
   return sh;
 }
 function hariIni_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+// ---- Format tanggal tampilan Indonesia (WIB) ----
+// Nilai tanggal di Spreadsheet sering terbaca sebagai Date; String(Date)
+// menghasilkan "Fri Dec 25 2026 ... GMT+0700 (Waktu Indochina)".
+// Semua tanggal untuk client diformat di sini: "Jumat, 25 Desember 2026"
+// (+ " pukul 08.30 WIB" bila ada jamnya). Kunci internal yyyy-MM-dd
+// untuk kehadiran/rekap TIDAK diubah.
+var NAMA_HARI_ID = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+var NAMA_BULAN_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli',
+  'Agustus','September','Oktober','November','Desember'];
+function keDate_(nilai) {
+  if (nilai instanceof Date) return isNaN(nilai.getTime()) ? null : nilai;
+  var teks = String(nilai || '').trim();
+  if (!teks) return null;
+  var m = teks.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (m) // tanggal/jam polos ditafsirkan Asia/Jakarta
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], (+(m[4] || 0)) - 7, +(m[5] || 0), +(m[6] || 0)));
+  var d = new Date(teks); // mis. string GMT lama
+  return isNaN(d.getTime()) ? null : d;
+}
+function formatTanggalWIB_(nilai) {
+  var d = keDate_(nilai);
+  if (!d) return String(nilai || '');
+  var ymd = Utilities.formatDate(d, TZ, 'yyyy-MM-dd').split('-');
+  var hari = NAMA_HARI_ID[new Date(Date.UTC(+ymd[0], +ymd[1] - 1, +ymd[2])).getUTCDay()];
+  var teks = hari + ', ' + Utilities.formatDate(d, TZ, 'd') + ' ' +
+    NAMA_BULAN_ID[Number(Utilities.formatDate(d, TZ, 'M')) - 1] + ' ' +
+    Utilities.formatDate(d, TZ, 'yyyy');
+  var jam = Utilities.formatDate(d, TZ, 'HH.mm');
+  if (jam !== '00.00') teks += ' pukul ' + jam + ' WIB';
+  return teks;
+}
+
 function jamSekarang_() { return Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -126,10 +158,10 @@ function state_(tanggal) {
     ringkasan:{ sudah:sudah, hadir:jmlHadir, diwakilkan:jmlDiwakilkan,
                 belum:peserta.length - sudah, total:peserta.length },
     pengumuman: rows_(sheet_('Pengumuman')).map(function(r){
-      return { id:Number(r[0]), judul:String(r[1]), isi:String(r[2]), tanggal:String(r[3]) };
+      return { id:Number(r[0]), judul:String(r[1]), isi:String(r[2]), tanggal:formatTanggalWIB_(r[3]) };
     }).reverse(),
     bahan: rows_(sheet_('Bahan')).map(function(r){
-      return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:String(r[4]) };
+      return { id:Number(r[0]), nama_file:String(r[1]), jenis:String(r[2]), url:String(r[3]), tanggal:formatTanggalWIB_(r[4]) };
     }).reverse(),
     sertifikat: pengaturanSertifikat_(),
     absensi: statusAbsensi_(),
@@ -261,8 +293,14 @@ function pengaturanSertifikat_() {
   var out = { template_url:'', judul_kegiatan:'', tanggal_kegiatan:'', mulai:'', selesai:'', aktif:false };
   rows_(sheet_('Sertifikat')).forEach(function(r){
     var k = String(r[0]);
-    if (k in out) out[k] = (k === 'aktif') ? (String(r[1]) === 'true' || r[1] === true) : String(r[1] || '');
+    if (k in out) {
+      if (k === 'aktif') out[k] = (String(r[1]) === 'true' || r[1] === true);
+      else if (r[1] instanceof Date) // sheet bisa mengubah teks jadi Date
+        out[k] = Utilities.formatDate(r[1], TZ, k === 'tanggal_kegiatan' ? 'yyyy-MM-dd' : "yyyy-MM-dd'T'HH:mm");
+      else out[k] = String(r[1] || '');
+    }
   });
+  out.tanggal_kegiatan_tampil = out.tanggal_kegiatan ? formatTanggalWIB_(out.tanggal_kegiatan) : '';
   return out;
 }
 function setPengaturanSertifikat_(obj) {
@@ -362,7 +400,7 @@ function parseWaktuJakarta_(s) {
 }
 function formatPukul_(d) { return Utilities.formatDate(d, TZ, 'HH.mm'); }
 function formatTanggalPukul_(d) {
-  return Utilities.formatDate(d, TZ, 'dd-MM-yyyy') + ' pukul ' + formatPukul_(d) + ' WIB';
+  return formatTanggalWIB_(d);
 }
 // status: 'belum' | 'buka' | 'tutup' | 'nonaktif'
 function statusAbsensi_(sekarang) {
