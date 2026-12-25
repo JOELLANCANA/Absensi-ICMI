@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi Online — ICMI Koordinator Wilayah Aceh</title>
+<style>
+  :root{
+    --hijau:#0b6e4f; --hijau-gelap:#084c36; --emas:#c9a227;
+    --bg:#f4f6f5; --kartu:#ffffff; --teks:#1c2420; --redup:#5c6b63;
+    --garis:#dde5e0; --merah:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--teks)}
+  header{background:linear-gradient(160deg,var(--hijau),var(--hijau-gelap));color:#fff;text-align:center;padding:26px 16px 20px}
+  header img.logo{max-width:230px;width:62%;height:auto;background:#fff;border-radius:12px;padding:8px 14px}
+  header h1{margin:14px 0 4px;font-size:1.45rem;line-height:1.25}
+  header p{margin:0;opacity:.92;font-size:.95rem}
+  header .tanggal{margin-top:8px;font-size:.85rem;opacity:.85}
+  main{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+  .angka{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:-6px 0 16px}
+  .angka .kotak{background:var(--kartu);border:1px solid var(--garis);border-top:4px solid var(--emas);border-radius:14px;padding:14px 6px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .angka .nilai{font-size:2rem;font-weight:800;line-height:1;color:var(--hijau-gelap)}
+  .angka .label{margin-top:6px;font-size:.78rem;color:var(--redup);text-transform:uppercase;letter-spacing:.04em}
+  .kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .kartu h2{margin:0 0 12px;font-size:1.05rem;color:var(--hijau-gelap)}
+  label{display:block;font-size:.85rem;color:var(--redup);margin:10px 0 4px}
+  input[type=search],select{width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;font-size:1rem;background:#fff}
+  input[type=search]:focus,select:focus{outline:2px solid var(--hijau);border-color:var(--hijau)}
+  .hasil{margin-top:12px;max-height:320px;overflow:auto;border:1px solid var(--garis);border-radius:10px}
+  .hasil:empty{border:none}
+  .hasil button{display:block;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid var(--garis);padding:11px 12px;cursor:pointer;font-size:.95rem}
+  .hasil button:last-child{border-bottom:none}
+  .hasil button:hover,.hasil button.terpilih{background:#e9f4ee}
+  .hasil .meta{display:block;font-size:.8rem;color:var(--redup);margin-top:2px}
+  .kosong{padding:14px;color:var(--redup);font-size:.9rem;text-align:center}
+  .terpilih-box{display:none;margin-top:14px;background:#e9f4ee;border:1px solid #bcdccb;border-radius:10px;padding:12px}
+  .terpilih-box .nama{font-weight:700}
+  .terpilih-box .meta{font-size:.85rem;color:var(--redup)}
+  button.utama{width:100%;margin-top:12px;padding:14px;border:none;border-radius:10px;background:var(--hijau);color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer}
+  button.utama:disabled{background:#9db8ac;cursor:not-allowed}
+  button.sekunder{padding:10px 14px;border:1px solid var(--hijau);border-radius:10px;background:#fff;color:var(--hijau-gelap);font-weight:600;cursor:pointer}
+  .pesan{display:none;border-radius:10px;padding:12px;margin-bottom:16px;font-size:.95rem}
+  .pesan.sukses{display:block;background:#e6f4ec;border:1px solid #a9d6bc;color:var(--hijau-gelap)}
+  .pesan.gagal{display:block;background:#fdecea;border:1px solid #f3c2bf;color:var(--merah)}
+  .pesan.info{display:block;background:#fff8e1;border:1px solid #ecd28a;color:#6b5510}
+  .tab{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .tab button{flex:1;min-width:130px;padding:10px;border-radius:10px;border:1px solid var(--garis);background:#fff;font-weight:600;cursor:pointer}
+  .tab button.aktif{background:var(--hijau);color:#fff;border-color:var(--hijau)}
+  ol.daftar{margin:0;padding-left:22px;max-height:420px;overflow:auto}
+  ol.daftar li{padding:7px 0;border-bottom:1px solid var(--garis);font-size:.93rem}
+  ol.daftar li:last-child{border-bottom:none}
+  ol.daftar .meta{display:block;font-size:.78rem;color:var(--redup)}
+  .jam{float:right;color:var(--hijau);font-weight:600;font-size:.85rem}
+  .rekap-baris{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .rekap-baris>div{flex:1;min-width:160px}
+  footer{text-align:center;color:var(--redup);font-size:.8rem;padding:0 16px 28px}
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="https://icmi.id/assets/img/logo.png" alt="Logo ICMI">
+  <h1>ICMI Koordinator Wilayah Aceh</h1>
+  <p>Absensi Online Pengurus Periode 2026–2031</p>
+  <p class="tanggal" id="tanggalHariIni"></p>
+</header>
+
+<main>
+  <div class="pesan" id="pesan"></div>
+
+  <section class="angka" aria-label="Ringkasan kehadiran">
+    <div class="kotak"><div class="nilai" id="angkaSudah">–</div><div class="label">Sudah Absensi</div></div>
+    <div class="kotak"><div class="nilai" id="angkaBelum">–</div><div class="label">Belum Absensi</div></div>
+    <div class="kotak"><div class="nilai" id="angkaTotal">–</div><div class="label">Total Keseluruhan</div></div>
+  </section>
+
+  <section class="kartu">
+    <h2>Absensi Kehadiran</h2>
+    <p style="margin:0;font-size:.9rem;color:var(--redup)">
+      Hanya nama yang terdaftar dalam SK Pengurus ICMI Aceh 2026–2031 yang dapat melakukan absensi.
+      Cari dan pilih nama Anda dari daftar berikut.
+    </p>
+    <label for="cari">Cari nama</label>
+    <input type="search" id="cari" placeholder="Ketik nama peserta…" autocomplete="off">
+    <label for="filterUnit">Filter unit / dewan / departemen</label>
+    <select id="filterUnit"><option value="">Semua unit</option></select>
+    <div class="hasil" id="hasilCari"></div>
+
+    <div class="terpilih-box" id="kotakTerpilih">
+      <div class="nama" id="namaTerpilih"></div>
+      <div class="meta" id="metaTerpilih"></div>
+    </div>
+    <button class="utama" id="tombolHadir" disabled>Hadir</button>
+  </section>
+
+  <section class="kartu">
+    <h2>Daftar Kehadiran Hari Ini</h2>
+    <div class="tab">
+      <button id="tabSudah" class="aktif" type="button">Sudah Absensi (<span id="hitungSudah">0</span>)</button>
+      <button id="tabBelum" type="button">Belum Absensi (<span id="hitungBelum">0</span>)</button>
+    </div>
+    <ol class="daftar" id="daftarKehadiran"></ol>
+  </section>
+
+  <section class="kartu">
+    <h2>Rekap</h2>
+    <div class="rekap-baris">
+      <div>
+        <label for="tanggalRekap">Tanggal rekap</label>
+        <input type="date" id="tanggalRekap" style="width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;font-size:1rem">
+      </div>
+      <button class="sekunder" id="tombolCsv" type="button">Unduh Rekap CSV</button>
+    </div>
+    <p id="ringkasRekap" style="font-size:.9rem;color:var(--redup);margin:12px 0 0"></p>
+  </section>
+</main>
+
+<footer>ICMI Koordinator Wilayah Aceh • Absensi Online Pengurus 2026–2031</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var pesanEl = $("pesan");
+
+  function tampilPesan(jenis, teks){
+    pesanEl.className = "pesan " + jenis;
+    pesanEl.textContent = teks;
+    pesanEl.scrollIntoView({behavior:"smooth", block:"center"});
+  }
+
+  // Tanggal hari ini menurut zona Asia/Jakarta (YYYY-MM-DD)
+  function tanggalJakarta(d){
+    return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(d || new Date());
+  }
+  function jamJakarta(iso){
+    return new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"}).format(new Date(iso)) + " WIB";
+  }
+  $("tanggalHariIni").textContent = new Intl.DateTimeFormat("id-ID",{
+    timeZone:"Asia/Jakarta",weekday:"long",day:"numeric",month:"long",year:"numeric"
+  }).format(new Date());
+  $("tanggalRekap").value = tanggalJakarta();
+
+  // --- Cek konfigurasi backend ---
+  var url = window.SUPABASE_URL, anon = window.SUPABASE_ANON_KEY;
+  if(!url || !anon || url.indexOf("ISI_") === 0 || anon.indexOf("ISI_") === 0){
+    tampilPesan("info","Backend belum terhubung. Isi SUPABASE_URL dan SUPABASE_ANON_KEY pada file config.js, lalu muat ulang halaman ini.");
+    return;
+  }
+  var db = window.supabase.createClient(url, anon);
+
+  var peserta = [];        // seluruh daftar dari tabel peserta
+  var hadirHariIni = {};   // peserta_id -> waktu_hadir (ISO)
+  var terpilih = null;     // peserta yang dipilih dari daftar
+  var tabAktif = "sudah";
+
+  function escapeHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function perbaruiAngka(){
+    var total = peserta.length;
+    var sudah = Object.keys(hadirHariIni).length;
+    $("angkaSudah").textContent = sudah;
+    $("angkaBelum").textContent = total - sudah;
+    $("angkaTotal").textContent = total;
+    $("hitungSudah").textContent = sudah;
+    $("hitungBelum").textContent = total - sudah;
+  }
+
+  function renderHasil(){
+    var kata = $("cari").value.trim().toLowerCase();
+    var unit = $("filterUnit").value;
+    var kotak = $("hasilCari");
+    if(!kata && !unit){ kotak.innerHTML = ""; return; }
+    var hasil = peserta.filter(function(p){
+      if(hadirHariIni[p.id]) return false;               // sudah hadir: hilang dari pilihan
+      if(unit && p.unit !== unit) return false;
+      if(kata && p.nama.toLowerCase().indexOf(kata) === -1) return false;
+      return true;
+    }).slice(0, 50);
+    if(!hasil.length){
+      kotak.innerHTML = '<div class="kosong">Nama tidak ditemukan dalam daftar SK, atau sudah melakukan absensi hari ini.</div>';
+      return;
+    }
+    kotak.innerHTML = hasil.map(function(p){
+      var kelas = (terpilih && terpilih.id === p.id) ? ' class="terpilih"' : "";
+      return "<button type=\"button\" data-id=\"" + p.id + "\"" + kelas + ">" +
+        escapeHtml(p.nama) +
+        '<span class="meta">' + escapeHtml(p.jabatan) + " — " + escapeHtml(p.unit) + "</span></button>";
+    }).join("");
+    Array.prototype.forEach.call(kotak.querySelectorAll("button[data-id]"), function(btn){
+      btn.addEventListener("click", function(){
+        pilihPeserta(peserta.find(function(p){ return String(p.id) === btn.dataset.id; }));
+      });
+    });
+  }
+
+  function pilihPeserta(p){
+    terpilih = p || null;
+    if(terpilih){
+      $("kotakTerpilih").style.display = "block";
+      $("namaTerpilih").textContent = terpilih.nama;
+      $("metaTerpilih").textContent = terpilih.jabatan + " — " + terpilih.unit;
+      $("tombolHadir").disabled = false;
+    } else {
+      $("kotakTerpilih").style.display = "none";
+      $("tombolHadir").disabled = true;
+    }
+    renderHasil();
+  }
+
+  function renderDaftar(){
+    var daftar = $("daftarKehadiran");
+    var baris = peserta.filter(function(p){
+      return tabAktif === "sudah" ? !!hadirHariIni[p.id] : !hadirHariIni[p.id];
+    });
+    if(tabAktif === "sudah"){
+      baris.sort(function(a,b){ return hadirHariIni[a.id] < hadirHariIni[b.id] ? -1 : 1; });
+    }
+    if(!baris.length){
+      daftar.innerHTML = '<li class="kosong" style="list-style:none">' +
+        (tabAktif === "sudah" ? "Belum ada peserta yang absensi hari ini." : "Semua peserta sudah absensi hari ini.") + "</li>";
+      return;
+    }
+    daftar.innerHTML = baris.map(function(p){
+      var jam = tabAktif === "sudah" ? '<span class="jam">' + jamJakarta(hadirHariIni[p.id]) + "</span>" : "";
+      return "<li>" + jam + escapeHtml(p.nama) +
+        '<span class="meta">' + escapeHtml(p.jabatan) + " — " + escapeHtml(p.unit) + "</span></li>";
+    }).join("");
+  }
+
+  function segarkanTampilan(){ perbaruiAngka(); renderHasil(); renderDaftar(); }
+
+  async function muatData(){
+    var hariIni = tanggalJakarta();
+    var q1 = await db.from("peserta").select("id,nama,jabatan,unit").order("id");
+    if(q1.error){ tampilPesan("gagal","Gagal memuat daftar peserta: " + q1.error.message); return; }
+    peserta = q1.data || [];
+
+    var q2 = await db.from("kehadiran").select("peserta_id,waktu_hadir").eq("tanggal", hariIni);
+    if(q2.error){ tampilPesan("gagal","Gagal memuat data kehadiran: " + q2.error.message); return; }
+    hadirHariIni = {};
+    (q2.data || []).forEach(function(k){ hadirHariIni[k.peserta_id] = k.waktu_hadir; });
+
+    var units = [];
+    peserta.forEach(function(p){ if(units.indexOf(p.unit) === -1) units.push(p.unit); });
+    $("filterUnit").innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){
+      return '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + "</option>";
+    }).join("");
+
+    segarkanTampilan();
+    perbaruiRingkasanRekap();
+  }
+
+  async function absen(){
+    if(!terpilih) return;
+    var tombol = $("tombolHadir");
+    tombol.disabled = true;
+    tombol.textContent = "Menyimpan…";
+    var hasil = await db.from("kehadiran")
+      .insert({ peserta_id: terpilih.id, tanggal: tanggalJakarta() })
+      .select("waktu_hadir").single();
+    tombol.textContent = "Hadir";
+    if(hasil.error){
+      // 23505 = unique violation: nama ini sudah absensi hari ini
+      if(hasil.error.code === "23505" || /duplicate|unique/i.test(hasil.error.message)){
+        tampilPesan("info", terpilih.nama + " sudah melakukan absensi hari ini.");
+        await muatData();
+        pilihPeserta(null);
+      } else {
+        tampilPesan("gagal","Absensi gagal disimpan: " + hasil.error.message);
+        tombol.disabled = false;
+      }
+      return;
+    }
+    hadirHariIni[terpilih.id] = hasil.data.waktu_hadir;
+    tampilPesan("sukses","Terima kasih, " + terpilih.nama + ". Kehadiran Anda tercatat pukul " + jamJakarta(hasil.data.waktu_hadir) + ".");
+    pilihPeserta(null);
+    $("cari").value = "";
+    segarkanTampilan();
+    perbaruiRingkasanRekap();
+  }
+
+  async function ambilRekap(tanggal){
+    var q = await db.from("kehadiran")
+      .select("peserta_id,waktu_hadir")
+      .eq("tanggal", tanggal)
+      .order("waktu_hadir");
+    if(q.error) throw q.error;
+    return q.data || [];
+  }
+
+  async function perbaruiRingkasanRekap(){
+    var tanggal = $("tanggalRekap").value || tanggalJakarta();
+    try{
+      var rows = await ambilRekap(tanggal);
+      $("ringkasRekap").textContent =
+        "Tanggal " + tanggal + ": " + rows.length + " sudah absensi, " +
+        (peserta.length - rows.length) + " belum absensi, total " + peserta.length + " peserta.";
+    }catch(e){
+      $("ringkasRekap").textContent = "Rekap gagal dimuat: " + e.message;
+    }
+  }
+
+  function selCsv(v){ return '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"'; }
+
+  async function unduhCsv(){
+    var tanggal = $("tanggalRekap").value || tanggalJakarta();
+    try{
+      var rows = await ambilRekap(tanggal);
+      var peta = {};
+      rows.forEach(function(k){ peta[k.peserta_id] = k.waktu_hadir; });
+      var baris = [["No","Nama","Jabatan","Unit","Status","Waktu Hadir (WIB)"]];
+      peserta.forEach(function(p,i){
+        baris.push([i+1, p.nama, p.jabatan, p.unit,
+          peta[p.id] ? "Sudah Absensi" : "Belum Absensi",
+          peta[p.id] ? jamJakarta(peta[p.id]) : ""]);
+      });
+      var isi = "﻿" + baris.map(function(r){ return r.map(selCsv).join(","); }).join("\r\n");
+      var blob = new Blob([isi], {type:"text/csv;charset=utf-8"});
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "rekap-absensi-icmi-aceh-" + tanggal + ".csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+    }catch(e){
+      tampilPesan("gagal","Unduh rekap gagal: " + e.message);
+    }
+  }
+
+  $("cari").addEventListener("input", renderHasil);
+  $("filterUnit").addEventListener("change", renderHasil);
+  $("tombolHadir").addEventListener("click", absen);
+  $("tombolCsv").addEventListener("click", unduhCsv);
+  $("tanggalRekap").addEventListener("change", perbaruiRingkasanRekap);
+  $("tabSudah").addEventListener("click", function(){
+    tabAktif = "sudah"; $("tabSudah").classList.add("aktif"); $("tabBelum").classList.remove("aktif"); renderDaftar();
+  });
+  $("tabBelum").addEventListener("click", function(){
+    tabAktif = "belum"; $("tabBelum").classList.add("aktif"); $("tabSudah").classList.remove("aktif"); renderDaftar();
+  });
+
+  muatData();
+})();
+</script>
+</body>
+</html>
