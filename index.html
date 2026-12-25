@@ -45,6 +45,18 @@
   .bahan-item .jenis{display:inline-block;background:var(--hijau);color:#fff;border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:700;margin-bottom:4px}
   .bahan-item small{color:var(--redup);display:block}
   a.btn-unduh{background:var(--emas);color:#231a00;font-weight:800;text-decoration:none;border-radius:10px;padding:12px 16px;white-space:nowrap}
+  #laporanCetak{display:none}
+  @media print{
+    body{background:#fff}
+    header,main{display:none}
+    #laporanCetak{display:block;color:#000;font-size:12px}
+    #laporanCetak h1{font-size:18px;text-align:center;margin:0 0 4px}
+    #laporanCetak h2{font-size:14px;text-align:center;margin:0 0 12px;font-weight:normal}
+    #laporanCetak .ringkasan{margin:0 0 12px}
+    #laporanCetak table{width:100%;border-collapse:collapse}
+    #laporanCetak th,#laporanCetak td{border:1px solid #999;padding:5px 7px;text-align:left;vertical-align:top}
+    #laporanCetak th{background:#eee}
+  }
 </style>
 </head>
 <body>
@@ -88,7 +100,7 @@
     <div class="tab">
       <button id="tabSudah" class="aktif" type="button">Sudah Absensi</button>
       <button id="tabBelum" type="button">Belum Absensi</button>
-      <button id="tabRekap" type="button">Rekap</button>
+      <button id="tabRekap" type="button" class="sembunyi">Rekap (Admin)</button>
     </div>
     <div id="panelDaftar"></div>
     <div id="panelRekap" class="sembunyi">
@@ -96,6 +108,7 @@
       <input type="date" id="tanggalRekap">
       <button type="button" id="btnRekap">Lihat Rekap</button>
       <button type="button" id="btnCsv" class="abu">Unduh Rekap CSV</button>
+      <button type="button" id="btnPrint">🖨 Print Laporan Kehadiran</button>
       <div id="hasilRekap" style="margin-top:12px"></div>
     </div>
   </section>
@@ -126,6 +139,7 @@
     </div>
   </section>
 </main>
+<div id="laporanCetak"></div>
 <script src="config.js"></script>
 <script>
 (function(){
@@ -224,6 +238,9 @@
   function renderAdmin(){
     $('loginAdmin').className = token ? 'sembunyi' : '';
     $('dashboardAdmin').className = token ? '' : 'sembunyi';
+    // Rekap/unduh/print hanya untuk admin: peserta tidak melihat tab-nya sama sekali.
+    $('tabRekap').className = token ? (tabAktif === 'rekap' ? 'aktif' : '') : 'sembunyi';
+    if (!token && tabAktif === 'rekap') setTab('sudah');
     if (!token || !state) return;
     $('adminPengumuman').innerHTML = state.pengumuman.map(function(p){
       return '<div class="hasil"><div class="info"><b>' + esc(p.judul) + '</b><small>' + esc(p.isi) + '</small></div>' +
@@ -257,10 +274,11 @@
     }).catch(function(e){ pesan('Gagal: ' + e.message, false); });
   }
   function setTab(t){
+    if (t === 'rekap' && !token) t = 'sudah';
     tabAktif = t;
     $('tabSudah').className = t === 'sudah' ? 'aktif' : '';
     $('tabBelum').className = t === 'belum' ? 'aktif' : '';
-    $('tabRekap').className = t === 'rekap' ? 'aktif' : '';
+    $('tabRekap').className = !token ? 'sembunyi' : (t === 'rekap' ? 'aktif' : '');
     $('panelDaftar').className = t === 'rekap' ? 'sembunyi' : '';
     $('panelRekap').className = t === 'rekap' ? '' : 'sembunyi';
     if (t !== 'rekap') renderDaftar();
@@ -281,6 +299,7 @@
     });
   };
   $('btnCsv').onclick = function(){
+    if (!token) return;
     var d = rekapData || state; if (!d) return;
     var csv = 'nama,jabatan,unit,status,waktu\n' + d.peserta.map(function(p){
       return [p.nama, p.jabatan, p.unit, p.hadir ? 'Hadir' : 'Belum', p.waktu].map(function(v){
@@ -291,6 +310,22 @@
     a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
     a.download = 'rekap-absensi-' + d.tanggal + '.csv'; a.click();
     URL.revokeObjectURL(a.href);
+  };
+  $('btnPrint').onclick = function(){
+    if (!token) return;
+    var d = rekapData || state; if (!d) return;
+    var baris = d.peserta.map(function(p, i){
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.nama) + '</td><td>' + esc(p.jabatan) + '</td><td>' +
+        esc(p.unit) + '</td><td>' + (p.hadir ? 'Hadir' : 'Belum') + '</td><td>' + esc(p.waktu) + '</td></tr>';
+    }).join('');
+    $('laporanCetak').innerHTML =
+      '<h1>ICMI Koordinator Wilayah Aceh</h1>' +
+      '<h2>Laporan Kehadiran — ' + esc(d.tanggal) + '</h2>' +
+      '<p class="ringkasan">Sudah Absensi: <b>' + d.ringkasan.sudah + '</b> &nbsp;·&nbsp; Belum Absensi: <b>' +
+        d.ringkasan.belum + '</b> &nbsp;·&nbsp; Total Keseluruhan: <b>' + d.ringkasan.total + '</b></p>' +
+      '<table><thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Unit</th><th>Status</th><th>Waktu</th></tr></thead>' +
+      '<tbody>' + baris + '</tbody></table>';
+    window.print();
   };
   $('btnLogin').onclick = function(){
     var t = $('tokenAdmin').value.trim(); if (!t) return;
