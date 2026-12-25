@@ -75,6 +75,15 @@
   #laporanCetak{display:none}
   #kanvasSertifikat{width:100%;max-width:100%;height:auto;border:1px solid var(--garis);border-radius:12px;margin-top:14px;display:none;background:#fff}
   #sertifikatCetak{display:none}
+  #qrSaya{display:flex;justify-content:center;padding:14px;background:#fff;border:1px solid var(--garis);border-radius:12px;margin-top:12px}
+  #qrSaya img,#qrSaya canvas{width:min(72vw,280px)!important;height:auto!important}
+  #hasilScan{border-radius:14px;padding:18px 14px;margin-top:14px;text-align:center;display:none}
+  #hasilScan .nama{font-size:clamp(1.3rem,6vw,1.8rem);font-weight:800;line-height:1.25;overflow-wrap:break-word}
+  #hasilScan.ok{background:#e2f2e9;color:var(--hijau-gelap);border:2px solid var(--hijau);display:block}
+  #hasilScan.err{background:#fdecea;color:#8f1d17;border:2px solid var(--merah);display:block}
+  #hasilScan.kuning{background:#fbf7e8;color:#5f4a0d;border:2px solid var(--emas);display:block}
+  #pembacaQr{margin-top:12px;border-radius:12px;overflow:hidden}
+  #badgeCetak{display:none}
   @media (min-width:560px){
     main{padding-top:22px}
     .angka{gap:12px}
@@ -98,6 +107,14 @@
     #laporanCetak{display:block;color:#000;font-size:12px}
     body.cetak-sertifikat #laporanCetak{display:none}
     body.cetak-sertifikat #sertifikatCetak{display:block}
+    body.cetak-badge #laporanCetak,body.cetak-badge #sertifikatCetak{display:none}
+    body.cetak-badge #badgeCetak{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .badge{border:1.5px solid #084c36;border-radius:10px;padding:10px;text-align:center;page-break-inside:avoid}
+    .badge .org{font-size:10px;font-weight:700;color:#084c36;letter-spacing:.04em}
+    .badge .nama{font-size:13px;font-weight:800;margin:6px 0 2px;line-height:1.25}
+    .badge .jab{font-size:10px;color:#444;line-height:1.3}
+    .badge img,.badge canvas{width:110px!important;height:110px!important;margin:6px auto 2px}
+    .badge .kode{font-size:9px;color:#666;font-family:monospace}
     #sertifikatCetak img{width:100%}
     #laporanCetak h1{font-size:18px;text-align:center;margin:0 0 4px}
     #laporanCetak h2{font-size:14px;text-align:center;margin:0 0 12px;font-weight:normal}
@@ -142,6 +159,22 @@
     <label for="filterUnit">Unit</label>
     <select id="filterUnit"><option value="">Semua unit</option></select>
     <div id="hasilCari"></div>
+  </section>
+
+  <section class="kartu" id="kartuQr">
+    <h2>🔳 QR Absensi Saya</h2>
+    <p style="color:var(--redup);margin-top:0">Pilih unit dan nama Anda, lalu tunjukkan QR ini kepada panitia di meja registrasi untuk dipindai. QR juga dapat diunduh untuk disimpan di HP.</p>
+    <label for="qrCari">Cari nama Anda (hanya nama dalam daftar SK)</label>
+    <input type="search" id="qrCari" placeholder="Ketik nama…" autocomplete="off">
+    <label for="qrUnit">Unit</label>
+    <select id="qrUnit"><option value="">Semua unit</option></select>
+    <div id="hasilQr"></div>
+    <div id="qrTampil" class="sembunyi">
+      <div id="qrSaya"></div>
+      <p id="qrNama" style="text-align:center;font-weight:700;margin:10px 0 0"></p>
+      <p id="qrKodeTeks" style="text-align:center;color:var(--redup);font-family:monospace;margin:2px 0 0"></p>
+      <button type="button" id="btnUnduhQr">⬇ Unduh QR Saya (PNG)</button>
+    </div>
   </section>
 
   <section class="kartu" id="kartuBahan">
@@ -191,6 +224,21 @@
     <div id="dashboardAdmin" class="sembunyi">
       <p><b>Dashboard Admin</b> — <span id="ringkasanAdmin"></span></p>
       <button type="button" id="btnReset" class="merah">Reset Absensi Hari Ini</button>
+      <h3 style="margin:20px 0 4px">🔳 Scanner QR Panitia</h3>
+      <p style="color:var(--redup);margin:4px 0 0">Pindai QR peserta dengan kamera HP ini. Kehadiran tercatat otomatis (menghormati jadwal buka/tutup, anti dobel). Beberapa HP panitia dapat memindai bersamaan.</p>
+      <div id="pembacaQr"></div>
+      <button type="button" id="btnScanMulai">📷 Mulai Scan QR</button>
+      <button type="button" id="btnScanStop" class="abu sembunyi">⏹ Berhenti Scan</button>
+      <label>atau masukkan kode manual (cadangan bila kamera gagal)</label>
+      <input id="kodeManual" placeholder="ICMI1.123.XXXXXXXXXX" autocomplete="off" style="text-transform:uppercase">
+      <button type="button" id="btnKodeManual" class="abu">Catat Kode Manual</button>
+      <div id="hasilScan" aria-live="polite"></div>
+      <h3 style="margin:20px 0 4px">🪪 Cetak Badge QR Peserta</h3>
+      <p style="color:var(--redup);margin:4px 0 0">Badge berisi nama, jabatan, unit, dan QR peserta — siap print A4 (3 kolom). Pilih unit, atau semua unit untuk seluruh peserta.</p>
+      <label>Unit badge</label>
+      <select id="badgeUnit"><option value="">Semua unit (421 peserta)</option></select>
+      <button type="button" id="btnBadge">🖨 Buat &amp; Print Badge QR</button>
+      <p id="statusBadge" style="color:var(--redup);margin:8px 0 0"></p>
       <h3 style="margin:20px 0 4px">Jadwal Absensi</h3>
       <p style="color:var(--redup);margin:4px 0 0">Atur waktu buka/tutup absensi (WIB). Sebelum waktu buka, halaman utama menampilkan countdown. Kosongkan jadwal bila absensi dibuka terus. Nonaktifkan untuk menutup absensi manual kapan saja.</p>
       <label>Absensi dibuka (mulai)</label><input type="datetime-local" id="abBuka">
@@ -235,7 +283,10 @@
 </main>
 <div id="laporanCetak"></div>
 <div id="sertifikatCetak"></div>
+<div id="badgeCetak"></div>
 <script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function(){
   var API = window.APPS_SCRIPT_URL || '';
@@ -361,7 +412,13 @@
       return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(b.tanggal) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
-    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
+    var qrSel = $('qrUnit'), qrNilai = qrSel.value;
+    qrSel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
+    qrSel.value = qrNilai;
+    var bSel = $('badgeUnit'), bNilai = bSel.value;
+    bSel.innerHTML = '<option value="">Semua unit (' + state.peserta.length + ' peserta)</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
+    bSel.value = bNilai;
+    renderBannerAbsensi(); renderCari(); renderQr(); renderDaftar(); renderAdmin(); renderSertifikat();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -688,6 +745,132 @@
     };
     reader.readAsDataURL(f);
   };
+
+  // ---- QR Absensi Mukerwil ----
+  var qrTerpilih = null;
+  function renderQr(){
+    if (!state) return;
+    var q = $('qrCari').value.trim().toLowerCase(), unit = $('qrUnit').value;
+    if (!unit && q.length < 2) {
+      $('hasilQr').innerHTML = '<p style="color:var(--redup)">' + (q ? 'Ketik minimal 2 huruf, atau pilih unit.' : 'Pilih unit, nama peserta akan muncul.') + '</p>';
+      return;
+    }
+    var cocok = state.peserta.filter(function(p){
+      return (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
+    }).slice(0, unit ? 100 : 20);
+    $('hasilQr').innerHTML = cocok.length ? cocok.map(function(p){
+      return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>' +
+        '<button class="kecil" data-qr="' + p.id + '">Tampilkan QR</button></div>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan dalam daftar SK.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-qr]'), function(b){
+      b.onclick = function(){ tampilkanQr(Number(b.getAttribute('data-qr')), b); };
+    });
+  }
+  function tampilkanQr(id, btn){
+    btn.disabled = true;
+    apiPost({action:'qr_kode', peserta_id:id}).then(function(d){
+      btn.disabled = false;
+      if (!d.ok) { pesan(d.error || 'Gagal mengambil QR', false); return; }
+      qrTerpilih = d;
+      $('qrSaya').innerHTML = '';
+      new QRCode($('qrSaya'), { text:d.kode, width:280, height:280, correctLevel:QRCode.CorrectLevel.M });
+      $('qrNama').textContent = d.peserta.nama;
+      $('qrKodeTeks').textContent = d.kode;
+      $('qrTampil').className = '';
+      $('qrTampil').scrollIntoView({behavior:'smooth'});
+    }).catch(function(e){ btn.disabled = false; pesan('Gagal: ' + e.message, false); });
+  }
+  $('qrCari').oninput = renderQr;
+  $('qrUnit').onchange = renderQr;
+  $('btnUnduhQr').onclick = function(){
+    if (!qrTerpilih) return;
+    var img = $('qrSaya').querySelector('img'), kanvas = $('qrSaya').querySelector('canvas');
+    var a = document.createElement('a');
+    a.href = (img && img.src) ? img.src : kanvas.toDataURL('image/png');
+    a.download = 'qr-absensi-' + qrTerpilih.peserta.nama.replace(/[^\w]+/g, '-') + '.png';
+    a.click();
+  };
+  // Scanner panitia (admin)
+  var pemindai = null, scanTerakhir = '', waktuScanTerakhir = 0, sedangProsesScan = false;
+  function bunyi(ok){
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ctx = new AC(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = ok ? 880 : 220; o.connect(g); g.connect(ctx.destination);
+      g.gain.value = 0.15; o.start(); o.stop(ctx.currentTime + (ok ? 0.15 : 0.35));
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80, 60, 80]);
+  }
+  function tampilHasilScan(kelas, nama, ket){
+    var el = $('hasilScan');
+    el.className = kelas;
+    el.innerHTML = '<div class="nama">' + esc(nama) + '</div><div>' + esc(ket) + '</div>';
+  }
+  function prosesKode(kode){
+    kode = String(kode || '').trim().toUpperCase();
+    if (!kode || sedangProsesScan) return;
+    var kini = Date.now();
+    if (kode === scanTerakhir && kini - waktuScanTerakhir < 3000) return; // anti pindai beruntun
+    scanTerakhir = kode; waktuScanTerakhir = kini; sedangProsesScan = true;
+    apiPost({action:'qr_absen', token:token, kode:kode}).then(function(d){
+      sedangProsesScan = false;
+      var nama = d.peserta ? d.peserta.nama : 'QR tidak dikenal';
+      if (d.ok) { tampilHasilScan('ok', '✅ ' + nama, 'Hadir tercatat pukul ' + d.waktu + ' WIB'); bunyi(true); muat(); }
+      else if (d.sudah_hadir) { tampilHasilScan('kuning', '⚠️ ' + nama, d.error); bunyi(false); }
+      else { tampilHasilScan('err', '❌ ' + nama, d.error || 'Gagal'); bunyi(false); }
+    }).catch(function(e){
+      sedangProsesScan = false;
+      tampilHasilScan('err', '❌ Gagal terhubung', e.message + ' — periksa internet, coba lagi.');
+      bunyi(false);
+    });
+  }
+  $('btnScanMulai').onclick = function(){
+    if (!token) return;
+    if (typeof Html5Qrcode === 'undefined') { pesan('Library scanner gagal dimuat. Periksa internet atau gunakan kode manual.', false); return; }
+    $('btnScanMulai').className = 'sembunyi'; $('btnScanStop').className = 'abu';
+    pemindai = new Html5Qrcode('pembacaQr');
+    pemindai.start({ facingMode:'environment' }, { fps:10, qrbox:{ width:240, height:240 } },
+      function(teks){ prosesKode(teks); }, function(){})
+      .catch(function(e){
+        $('btnScanMulai').className = ''; $('btnScanStop').className = 'abu sembunyi';
+        pesan('Kamera tidak dapat dibuka (' + e + '). Izinkan kamera, atau gunakan kode manual.', false);
+      });
+  };
+  $('btnScanStop').onclick = function(){
+    if (pemindai) { pemindai.stop().catch(function(){}); pemindai = null; }
+    $('btnScanMulai').className = ''; $('btnScanStop').className = 'abu sembunyi';
+    $('pembacaQr').innerHTML = '';
+  };
+  $('btnKodeManual').onclick = function(){ prosesKode($('kodeManual').value); $('kodeManual').value = ''; };
+  // Badge QR admin
+  $('btnBadge').onclick = function(){
+    if (!token || !state) return;
+    var unit = $('badgeUnit').value;
+    var daftar = state.peserta.filter(function(p){ return !unit || p.unit === unit; });
+    var status = $('statusBadge'), btn = $('btnBadge');
+    btn.disabled = true; status.textContent = 'Membuat ' + daftar.length + ' badge QR…';
+    apiPost({action:'qr_kode', token:token, peserta_ids:daftar.map(function(p){ return p.id; })}).then(function(d){
+      btn.disabled = false;
+      if (!d.ok) { status.textContent = 'Gagal: ' + (d.error || ''); return; }
+      var wadah = $('badgeCetak'); wadah.innerHTML = '';
+      d.daftar.forEach(function(p){
+        var div = document.createElement('div'); div.className = 'badge';
+        div.innerHTML = '<div class="org">ICMI KORWIL ACEH — MUKERWIL</div>' +
+          '<div class="nama">' + esc(p.nama) + '</div>' +
+          '<div class="jab">' + esc(p.jabatan) + '<br>' + esc(p.unit) + '</div>' +
+          '<div class="qr-badge"></div><div class="kode">' + esc(p.kode) + '</div>';
+        wadah.appendChild(div);
+        new QRCode(div.querySelector('.qr-badge'), { text:p.kode, width:220, height:220, correctLevel:QRCode.CorrectLevel.M });
+      });
+      status.textContent = d.daftar.length + ' badge siap. Membuka print…';
+      setTimeout(function(){
+        document.body.className = 'cetak-badge';
+        window.print();
+        document.body.className = '';
+      }, 600);
+    }).catch(function(e){ btn.disabled = false; status.textContent = 'Gagal: ' + e.message; });
+  };
+
   setInterval(renderBannerAbsensi, 1000);
   muat();
 })();

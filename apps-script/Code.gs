@@ -124,9 +124,12 @@ function doPost(e) {
       sheet_('Kehadiran').appendRow([id, tgl, jamSekarang_()]);
       return json_({ ok:true, tanggal:tgl });
     }
+    if (a === 'qr_kode' && !body.peserta_ids) return json_(qrKode_(body));
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
+    if (a === 'qr_kode') return json_(qrKodeBatch_(body)); // batch badge: admin
+    if (a === 'qr_absen') return json_(qrAbsen_(body));
     if (a === 'batalkan') { // atur absensi: hapus kehadiran 1 peserta pada tanggal
       var sh = sheet_('Kehadiran'), v = sh.getDataRange().getValues();
       for (var i = v.length - 1; i >= 1; i--) {
@@ -171,6 +174,60 @@ function doPost(e) {
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { lock.releaseLock(); }
 }
+
+// ---- QR Code Mukerwil ----
+// Kode peserta: ICMI1.<id>.<checksum10>. Checksum = 10 hex pertama
+// HMAC-SHA256("ICMI1.<id>", QR_SECRET). QR_SECRET di Script Properties
+// (disarankan); fallback ADMIN_TOKEN, terakhir nama peserta. Token tidak
+// pernah dikirim ke client; validasi selalu di server.
+function qrSecret_(peserta) {
+  var props = PropertiesService.getScriptProperties();
+  return props.getProperty('QR_SECRET') || props.getProperty('ADMIN_TOKEN') ||
+         ('icmi-' + peserta.id + '-' + peserta.nama);
+}
+function qrChecksum_(peserta) {
+  var bytes = Utilities.computeHmacSha256Signature('ICMI1.' + peserta.id, qrSecret_(peserta));
+  var hex = '';
+  for (var i = 0; i < bytes.length && hex.length < 10; i++) {
+    var b = (bytes[i] + 256) % 256;
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return hex.slice(0, 10).toUpperCase();
+}
+function qrKodePeserta_(p) { return 'ICMI1.' + p.id + '.' + qrChecksum_(p); }
+function qrKode_(body) {
+  var id = Number(body.peserta_id);
+  var p = daftarPeserta_().filter(function(x){ return x.id === id; })[0];
+  if (!p) return { ok:false, error:'Nama tidak ada dalam daftar SK' };
+  return { ok:true, peserta:p, kode:qrKodePeserta_(p) };
+}
+function qrKodeBatch_(body) {
+  var ids = (body.peserta_ids || []).map(Number);
+  var semua = daftarPeserta_();
+  var hasil = semua.filter(function(p){ return ids.indexOf(p.id) >= 0; })
+    .map(function(p){ return { id:p.id, nama:p.nama, jabatan:p.jabatan, unit:p.unit, kode:qrKodePeserta_(p) }; });
+  return { ok:true, daftar:hasil };
+}
+// Scan panitia (token admin/panitia): validasi checksum + jadwal + anti dobel.
+// doPost sudah memegang LockService, jadi scan bersamaan di banyak meja aman.
+function qrAbsen_(body) {
+  var kode = String(body.kode || '').trim().toUpperCase();
+  var m = kode.match(/^ICMI1\.(\d+)\.([0-9A-F]{10})$/);
+  if (!m) return { ok:false, status:'tidak_valid', error:'QR tidak dikenal. Pastikan QR peserta Mukerwil ICMI Aceh.' };
+  var id = Number(m[1]);
+  var p = daftarPeserta_().filter(function(x){ return x.id === id; })[0];
+  if (!p) return { ok:false, status:'tidak_valid', error:'Peserta tidak ada dalam daftar SK.' };
+  if (qrChecksum_(p) !== m[2]) return { ok:false, status:'tidak_valid', peserta:p, error:'Kode QR tidak valid (checksum salah).' };
+  var statusAbs = statusAbsensi_();
+  if (!statusAbs.terbuka) return { ok:false, status:'tutup', peserta:p, error:statusAbs.pesan };
+  var tgl = hariIni_(), hadir = kehadiranTanggal_(tgl)[id];
+  if (hadir) return { ok:false, status:'sudah_hadir', sudah_hadir:true, peserta:p, waktu:hadir,
+                       error:'Sudah absensi hari ini pukul ' + hadir };
+  var jam = jamSekarang_();
+  sheet_('Kehadiran').appendRow([id, tgl, jam]);
+  return { ok:true, status:'hadir', peserta:p, tanggal:tgl, waktu:jam };
+}
+
 // Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
 // bagikan anyone-with-link (reader), catat URL download ke sheet Bahan.
 function uploadBahan_(body) {
