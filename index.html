@@ -83,6 +83,13 @@
   #hasilScan.err{background:#fdecea;color:#8f1d17;border:2px solid var(--merah);display:block}
   #hasilScan.kuning{background:#fbf7e8;color:#5f4a0d;border:2px solid var(--emas);display:block}
   #pembacaQr{margin-top:12px;border-radius:12px;overflow:hidden}
+  #kartuQrMasuk{text-align:center;border-top:5px solid var(--emas)}
+  #kartuQrMasuk .nama{font-size:clamp(1.3rem,6vw,1.8rem);font-weight:800;line-height:1.25;overflow-wrap:break-word;color:var(--hijau-gelap)}
+  #kartuQrMasuk .jab{color:var(--redup);margin-top:4px;overflow-wrap:break-word}
+  #kartuQrMasuk .status{margin-top:14px;border-radius:14px;padding:16px 14px;font-weight:700;line-height:1.45}
+  #kartuQrMasuk .status.ok{background:#e2f2e9;color:var(--hijau-gelap);border:2px solid var(--hijau)}
+  #kartuQrMasuk .status.kuning{background:#fbf7e8;color:#5f4a0d;border:2px solid var(--emas)}
+  #kartuQrMasuk .status.err{background:#fdecea;color:#8f1d17;border:2px solid var(--merah)}
   #badgeCetak{display:none}
   @media (min-width:560px){
     main{padding-top:22px}
@@ -134,6 +141,13 @@
 </header>
 <main>
   <div class="pesan" id="pesan"></div>
+
+  <section class="kartu sembunyi" id="kartuQrMasuk" aria-live="polite">
+    <h2>🔳 QR Absensi Peserta</h2>
+    <div class="nama" id="qrMasukNama">Memuat peserta…</div>
+    <div class="jab" id="qrMasukJab"></div>
+    <div class="status kuning" id="qrMasukStatus">Memeriksa status kehadiran…</div>
+  </section>
 
   <section class="angka">
     <div class="kotak"><div class="nilai" id="angkaSudah">–</div><div class="label">Sudah Absensi</div></div>
@@ -418,7 +432,7 @@
     var bSel = $('badgeUnit'), bNilai = bSel.value;
     bSel.innerHTML = '<option value="">Semua unit (' + state.peserta.length + ' peserta)</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
     bSel.value = bNilai;
-    renderBannerAbsensi(); renderCari(); renderQr(); renderDaftar(); renderAdmin(); renderSertifikat();
+    renderBannerAbsensi(); renderCari(); renderQr(); renderDaftar(); renderAdmin(); renderSertifikat(); prosesQrMasuk();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -747,6 +761,17 @@
   };
 
   // ---- QR Absensi Mukerwil ----
+  // Isi QR berupa URL agar kamera HP biasa membuka halaman ini (bukan
+  // mencoba kode mentah sebagai domain). Kode ICMI1.<id>.<checksum>
+  // tetap sama dan tampil sebagai teks di bawah QR.
+  var QR_URL_BASE = 'https://mubes-icmi-2026.vercel.app/?qr=';
+  function urlQr(kode){ return QR_URL_BASE + encodeURIComponent(kode); }
+  function ekstrakKodeQr(teks){
+    var t = String(teks || '').trim();
+    var m = t.match(/[?&]qr=([^&#\s]+)/i);
+    if (m) { try { t = decodeURIComponent(m[1]); } catch (e) { t = m[1]; } }
+    return t.trim().toUpperCase();
+  }
   var qrTerpilih = null;
   function renderQr(){
     if (!state) return;
@@ -773,7 +798,7 @@
       if (!d.ok) { pesan(d.error || 'Gagal mengambil QR', false); return; }
       qrTerpilih = d;
       $('qrSaya').innerHTML = '';
-      new QRCode($('qrSaya'), { text:d.kode, width:280, height:280, correctLevel:QRCode.CorrectLevel.M });
+      new QRCode($('qrSaya'), { text:urlQr(d.kode), width:280, height:280, correctLevel:QRCode.CorrectLevel.M });
       $('qrNama').textContent = d.peserta.nama;
       $('qrKodeTeks').textContent = d.kode;
       $('qrTampil').className = '';
@@ -807,7 +832,7 @@
     el.innerHTML = '<div class="nama">' + esc(nama) + '</div><div>' + esc(ket) + '</div>';
   }
   function prosesKode(kode){
-    kode = String(kode || '').trim().toUpperCase();
+    kode = ekstrakKodeQr(kode); // terima URL ?qr=... maupun kode mentah
     if (!kode || sedangProsesScan) return;
     var kini = Date.now();
     if (kode === scanTerakhir && kini - waktuScanTerakhir < 3000) return; // anti pindai beruntun
@@ -860,7 +885,7 @@
           '<div class="jab">' + esc(p.jabatan) + '<br>' + esc(p.unit) + '</div>' +
           '<div class="qr-badge"></div><div class="kode">' + esc(p.kode) + '</div>';
         wadah.appendChild(div);
-        new QRCode(div.querySelector('.qr-badge'), { text:p.kode, width:220, height:220, correctLevel:QRCode.CorrectLevel.M });
+        new QRCode(div.querySelector('.qr-badge'), { text:urlQr(p.kode), width:220, height:220, correctLevel:QRCode.CorrectLevel.M });
       });
       status.textContent = d.daftar.length + ' badge siap. Membuka print…';
       setTimeout(function(){
@@ -870,6 +895,70 @@
       }, 600);
     }).catch(function(e){ btn.disabled = false; status.textContent = 'Gagal: ' + e.message; });
   };
+
+  // ---- Landing QR: dibuka dari kamera HP biasa (?qr=KODE) ----
+  var qrMasukDiproses = false;
+  function prosesQrMasuk(){
+    if (qrMasukDiproses || !state) return;
+    var kode = ekstrakKodeQr(location.search);
+    if (!/[?&]qr=/i.test(location.search) || !kode) return;
+    qrMasukDiproses = true;
+    var kartu = $('kartuQrMasuk'), namaEl = $('qrMasukNama'),
+        jabEl = $('qrMasukJab'), statusEl = $('qrMasukStatus');
+    kartu.className = 'kartu';
+    var m = kode.match(/^ICMI1\.(\d+)\.[0-9A-F]{10}$/);
+    var p = m ? state.peserta.filter(function(x){ return x.id === Number(m[1]); })[0] : null;
+    if (!p) {
+      namaEl.textContent = 'QR tidak dikenal';
+      jabEl.textContent = '';
+      statusEl.className = 'status err';
+      statusEl.textContent = '❌ Kode QR tidak valid atau peserta tidak ada dalam daftar SK. Hubungi panitia di meja registrasi.';
+      kartu.scrollIntoView({behavior:'smooth'});
+      return;
+    }
+    namaEl.textContent = p.nama;
+    jabEl.textContent = p.jabatan + ' — ' + p.unit;
+    kartu.scrollIntoView({behavior:'smooth'});
+    if (token) {
+      // Perangkat panitia/admin: catat hadir otomatis (server memvalidasi
+      // checksum + jadwal + anti dobel).
+      statusEl.className = 'status kuning';
+      statusEl.textContent = 'Mencatat kehadiran…';
+      apiPost({action:'qr_absen', token:token, kode:kode}).then(function(d){
+        if (d.ok) {
+          statusEl.className = 'status ok';
+          statusEl.textContent = '✅ Hadir tercatat pukul ' + d.waktu + ' WIB';
+          bunyi(true); muat();
+        } else if (d.sudah_hadir) {
+          statusEl.className = 'status kuning';
+          statusEl.textContent = '⚠️ ' + d.error;
+          bunyi(false);
+        } else {
+          statusEl.className = 'status err';
+          statusEl.textContent = '❌ ' + (d.error || 'Gagal mencatat kehadiran');
+          bunyi(false);
+        }
+      }).catch(function(e){
+        statusEl.className = 'status err';
+        statusEl.textContent = '❌ Gagal terhubung: ' + e.message + ' — periksa internet, muat ulang halaman.';
+      });
+    } else {
+      // HP peserta/biasa: tidak mencatat sendiri.
+      var s = statusAbsensi();
+      if (p.hadir) {
+        statusEl.className = 'status ok';
+        statusEl.textContent = '✅ Sudah absensi' + (p.waktu ? ' pukul ' + p.waktu + ' WIB' : '') + '. Terima kasih.';
+      } else if (!s.terbuka) {
+        statusEl.className = 'status kuning';
+        statusEl.textContent = s.status === 'belum'
+          ? '⏰ Absensi belum dibuka, dibuka pukul ' + pukulWIB(s.buka) + ' WIB. Tunjukkan QR ini ke panitia untuk dipindai saat absensi dibuka.'
+          : '⏰ Absensi sudah ditutup. Hubungi panitia bila ada kendala.';
+      } else {
+        statusEl.className = 'status kuning';
+        statusEl.textContent = '👉 Tunjukkan QR ini ke panitia untuk dipindai di meja registrasi. Kehadiran tercatat setelah dipindai panitia.';
+      }
+    }
+  }
 
   setInterval(renderBannerAbsensi, 1000);
   muat();
