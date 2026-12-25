@@ -6,5 +6,5 @@
 // Security (lihat supabase/schema_supabase.sql).
 // JANGAN pernah menaruh service_role key di file ini.
 // ============================================================
-window.SUPABASE_URL = "ISI_URL_SUPABASE_ANDA";        // contoh: https://abcdefgh.supabase.co
-window.SUPABASE_ANON_KEY = "ISI_ANON_KEY_SUPABASE_ANDA";
+window.SUPABASE_URL = "https://gbdewlgsvogmiqtgwieh.supabase.co";        // contoh: https://abcdefgh.supabase.co
+window.SUPABASE_ANON_KEY = "sb_publishable_6fUCN16BWVL7kCQN9Yxo-A_udXsyOjV";
