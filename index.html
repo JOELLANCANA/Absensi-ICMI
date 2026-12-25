@@ -3,28 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#084c36">
+<meta name="theme-color" content="#043d2a">
 <meta name="color-scheme" content="light">
-<title>Absensi Online — ICMI Koordinator Wilayah Aceh</title>
+<title>Absensi MUKERWIL I — ICMI Orwil Aceh</title>
 <style>
-  :root{--hijau:#0b6e4f;--hijau-gelap:#084c36;--emas:#c9a227;--bg:#f4f6f5;--kartu:#fff;--teks:#1c2420;--redup:#4f5f56;--garis:#d5dfd9;--merah:#b3261e;--radius:16px}
+  :root{--hijau:#065f46;--hijau-gelap:#043d2a;--hijau-pekat:#032e20;--emas:#c9a227;--emas-terang:#e8c766;--lime:#8dc63f;--kuning:#ffd23f;--bg:#eef4f0;--kartu:#fff;--teks:#12241c;--redup:#43564c;--garis:#cfe0d5;--merah:#b3261e;--radius:16px}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
   html,body{overflow-x:hidden;max-width:100%}
   body{margin:0;min-height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--teks);line-height:1.5;font-size:16px}
   img,canvas{max-width:100%}
-  header{background:linear-gradient(160deg,var(--hijau),var(--hijau-gelap));color:#fff;text-align:center;padding:calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 22px calc(16px + env(safe-area-inset-left))}
-  header img.logo{width:min(62vw,230px);height:auto;background:#fff;border-radius:12px;padding:8px 14px}
-  header h1{margin:14px auto 4px;font-size:clamp(1.3rem,5.6vw,1.7rem);line-height:1.25;overflow-wrap:break-word}
+  header{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#0a7a55 0%,var(--hijau) 38%,var(--hijau-gelap) 72%,var(--hijau-pekat) 100%);color:#fff;text-align:center;padding:calc(30px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 26px calc(16px + env(safe-area-inset-left));border-bottom:4px solid var(--emas)}
+  header::before,header::after{content:"";position:absolute;left:0;right:0;height:34px;opacity:.55;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='34' viewBox='0 0 56 34'%3E%3Cg fill='none' stroke='%23e8c766' stroke-width='1.4'%3E%3Cpath d='M28 2 42 17 28 32 14 17Z'/%3E%3Cpath d='M28 9 35 17 28 25 21 17Z'/%3E%3Ccircle cx='28' cy='17' r='2.4' fill='%23e8c766'/%3E%3Cpath d='M0 17h14M42 17h14'/%3E%3C/g%3E%3C/svg%3E");background-repeat:repeat-x;background-position:center}
+  header::before{top:0}
+  header::after{bottom:0;transform:scaleY(-1)}
+  header>*{position:relative;z-index:1}
+  header img.logo{width:min(58vw,220px);height:auto;background:#fff;border-radius:12px;padding:8px 14px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+  header .kicker{margin:18px 0 2px;font-size:clamp(.82rem,3.6vw,1rem);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff}
+  header h1{margin:2px auto 4px;font-size:clamp(2.3rem,11vw,3.6rem);font-weight:900;line-height:1.05;letter-spacing:.01em;background:linear-gradient(180deg,#fff3c4 0%,var(--emas-terang) 32%,var(--emas) 58%,#8a6d14 82%,var(--emas-terang) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+  header .org{margin:6px auto 0;font-size:clamp(.95rem,4.2vw,1.15rem);font-weight:800;line-height:1.35;text-transform:uppercase;overflow-wrap:break-word}
+  header .org span{color:var(--lime)}
   header p{margin:0;opacity:.95;font-size:clamp(.9rem,3.8vw,1rem)}
-  header .tanggal{margin-top:8px;font-size:.88rem;opacity:.9}
+  header .tema{margin:16px auto 0;max-width:560px;border:1px solid rgba(232,199,102,.75);border-radius:12px;padding:12px 16px;font-size:clamp(.92rem,3.9vw,1.02rem);line-height:1.5;background:rgba(3,46,32,.45)}
+  header .garis-emas{width:min(240px,60vw);height:2px;margin:18px auto 0;background:linear-gradient(90deg,transparent,var(--emas-terang),transparent)}
+  header .tempat{margin-top:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:clamp(.85rem,3.6vw,.98rem)}
+  header .tanggal{margin-top:6px;font-size:.88rem;color:var(--emas-terang);font-weight:600}
   main{width:100%;max-width:760px;margin:0 auto;padding:16px calc(14px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
   .angka{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
-  .angka .kotak{background:var(--kartu);border:1px solid var(--garis);border-top:4px solid var(--emas);border-radius:var(--radius);padding:14px 4px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05);min-width:0}
+  .angka .kotak{background:var(--kartu);border:1px solid var(--garis);border-top:4px solid var(--emas);background:linear-gradient(180deg,#fffdf4,#fff);border-radius:var(--radius);padding:14px 4px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05);min-width:0}
   .angka .nilai{font-size:clamp(1.7rem,9vw,2.4rem);font-weight:800;line-height:1;color:var(--hijau-gelap);font-variant-numeric:tabular-nums}
   .angka .label{margin-top:7px;font-size:clamp(.62rem,2.9vw,.78rem);font-weight:600;color:var(--redup);text-transform:uppercase;letter-spacing:.03em;line-height:1.35;overflow-wrap:break-word}
   .kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:var(--radius);padding:18px 16px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
-  .kartu h2{margin:0 0 12px;font-size:1.12rem;line-height:1.3;color:var(--hijau-gelap)}
+  .kartu h2{margin:0 0 12px;font-size:1.12rem;line-height:1.3;color:var(--hijau-gelap);padding-bottom:8px;border-bottom:2px solid var(--emas-terang)}
   .kartu h3{font-size:1rem;color:var(--hijau-gelap);line-height:1.35}
   .kartu p{overflow-wrap:break-word}
   label{display:block;font-size:.9rem;font-weight:600;color:var(--redup);margin:14px 0 6px}
@@ -33,8 +43,8 @@
   textarea{min-height:84px;resize:vertical}
   input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:0 0 auto;accent-color:var(--hijau);margin:0}
   input[type=file]{padding:10px;font-size:15px}
-  input:focus,select:focus,textarea:focus{outline:3px solid rgba(11,110,79,.28);outline-offset:1px;border-color:var(--hijau)}
-  button{background:var(--hijau);color:#fff;border:0;border-radius:12px;padding:13px 18px;min-height:50px;font-size:1rem;font-weight:700;font-family:inherit;line-height:1.3;cursor:pointer;width:100%;margin-top:12px;touch-action:manipulation;transition:filter .15s,transform .05s}
+  input:focus,select:focus,textarea:focus{outline:3px solid rgba(6,95,70,.32);outline-offset:1px;border-color:var(--hijau)}
+  button{background:linear-gradient(180deg,#0a7a55,var(--hijau-gelap));color:#fff;border:0;border-radius:12px;padding:13px 18px;min-height:50px;font-size:1rem;font-weight:700;font-family:inherit;line-height:1.3;cursor:pointer;width:100%;margin-top:12px;touch-action:manipulation;transition:filter .15s,transform .05s}
   button:active{transform:scale(.99);filter:brightness(.94)}
   button:focus-visible,a.btn-unduh:focus-visible{outline:3px solid rgba(201,162,39,.65);outline-offset:2px}
   button:disabled{opacity:.5;cursor:not-allowed}
@@ -47,16 +57,16 @@
   .pesan{padding:13px 14px;border-radius:12px;margin-bottom:16px;display:none;font-weight:600;overflow-wrap:break-word}
   .banner-absensi{border-radius:var(--radius);padding:18px 14px;margin-bottom:16px;text-align:center;border:1px solid var(--garis);box-shadow:0 2px 8px rgba(0,0,0,.05)}
   .banner-absensi .judul{font-size:clamp(1.05rem,4.8vw,1.25rem);font-weight:800;line-height:1.35}
-  .banner-absensi .countdown{font-size:clamp(2rem,11vw,2.8rem);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.03em;line-height:1.15;margin-top:6px;white-space:nowrap}
+  .banner-absensi .countdown{color:var(--hijau-gelap);font-size:clamp(2rem,11vw,2.8rem);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.03em;line-height:1.15;margin-top:6px;white-space:nowrap}
   .banner-absensi .kecil{font-size:.92rem;opacity:.9;margin-top:4px}
   .banner-absensi.menunggu{background:#fbf7e8;color:#5f4a0d;border-top:5px solid var(--emas)}
-  .banner-absensi.buka{background:#e2f2e9;color:var(--hijau-gelap);border-top:5px solid var(--hijau)}
+  .banner-absensi.buka{background:linear-gradient(180deg,#e7f5ec,#d3ecdd);color:var(--hijau-gelap);border-top:5px solid var(--hijau)}
   .banner-absensi.tutup{background:#fdecea;color:#8f1d17;border-top:5px solid var(--merah)}
   .pesan.ok{background:#e2f2e9;color:var(--hijau-gelap);display:block}
   .pesan.err{background:#fdecea;color:#8f1d17;display:block}
   .tab{display:flex;gap:8px;margin-bottom:12px}
   .tab button{flex:1 1 0;width:auto;min-height:48px;margin:0;background:#e7edea;color:var(--teks);padding:10px 6px;font-size:.92rem}
-  .tab button.aktif{background:var(--hijau);color:#fff}
+  .tab button.aktif{background:linear-gradient(180deg,#0a7a55,var(--hijau-gelap));color:#fff;box-shadow:inset 0 -3px 0 var(--emas-terang)}
   ul.daftar{list-style:none;margin:0;padding:0}
   ul.daftar li{padding:11px 2px;border-bottom:1px solid var(--garis);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
   ul.daftar li>div{min-width:0;overflow-wrap:break-word}
@@ -69,7 +79,7 @@
   .bahan-item>div{min-width:0;overflow-wrap:break-word}
   .bahan-item .jenis{display:inline-block;background:var(--hijau);color:#fff;border-radius:6px;padding:3px 9px;font-size:.78rem;font-weight:700;margin-bottom:5px}
   .bahan-item small{color:var(--redup);display:block;margin-top:2px}
-  a.btn-unduh{display:flex;align-items:center;justify-content:center;min-height:50px;background:var(--emas);color:#231a00;font-weight:800;text-decoration:none;border-radius:12px;padding:13px 18px;text-align:center;touch-action:manipulation}
+  a.btn-unduh{display:flex;align-items:center;justify-content:center;min-height:50px;background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;font-weight:800;text-decoration:none;border-radius:12px;padding:13px 18px;text-align:center;touch-action:manipulation}
   a.btn-unduh:active{filter:brightness(.94)}
   #hasilRekap,#panelDaftar{overflow-x:auto;-webkit-overflow-scrolling:touch}
   #laporanCetak{display:none}
@@ -87,7 +97,7 @@
   .qr-umum .gambar img,.qr-umum .gambar canvas{width:140px!important;height:140px!important}
   .qr-umum .teks{flex:1 1 200px;min-width:0}
   .qr-umum .teks a{color:var(--hijau-gelap);font-weight:700;overflow-wrap:anywhere}
-  button.btn-diwakilkan{background:var(--emas);color:#231a00}
+  button.btn-diwakilkan{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00}
   .form-pewakil{margin-top:6px}
   .form-pewakil .galat{color:var(--merah);font-weight:600;margin:8px 0 0;display:none}
   #posterCetak{display:none}
@@ -121,7 +131,7 @@
     body.cetak-sertifikat #sertifikatCetak{display:block}
     body.cetak-poster #laporanCetak,body.cetak-poster #sertifikatCetak{display:none}
     body.cetak-poster #posterCetak{display:block;text-align:center;color:#000;padding:24px 12px}
-    #posterCetak .org{font-size:26px;font-weight:800;color:#084c36;line-height:1.25}
+    #posterCetak .org{font-size:26px;font-weight:800;color:#043d2a;line-height:1.25}
     #posterCetak .sub{font-size:16px;margin:6px 0 22px}
     #posterCetak .gambar{display:flex;justify-content:center}
     #posterCetak .gambar img,#posterCetak .gambar canvas{width:min(72vw,520px)!important;height:auto!important}
@@ -140,8 +150,13 @@
 <body>
 <header>
   <img class="logo" src="https://icmi.id/assets/img/logo.png" alt="Logo ICMI">
-  <h1>ICMI Koordinator Wilayah Aceh</h1>
-  <p>Absensi Online Pengurus Periode 2026–2031</p>
+  <p class="kicker">Musyawarah Kerja Wilayah</p>
+  <h1>MUKERWIL I</h1>
+  <p class="org">Ikatan Cendekiawan Muslim se-Indonesia (ICMI)<br><span>Orwil Aceh</span> — Koordinator Wilayah Aceh</p>
+  <p class="tema">&ldquo;Menggerakkan Potensi Cendekiawan Muslim untuk Transformasi dan Kemajuan Aceh&rdquo;</p>
+  <div class="garis-emas"></div>
+  <p class="tempat">Banda Aceh, 29 Desember 2026</p>
+  <p style="margin-top:8px">Absensi Online Pengurus Periode 2026–2031</p>
   <div class="tanggal" id="tanggalHariIni"></div>
 </header>
 <main>
