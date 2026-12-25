@@ -1,10 +1,9 @@
 // ============================================================
-// Konfigurasi Supabase — Absensi Online ICMI Koordinator Wilayah Aceh
-// Isi dua nilai di bawah dari dashboard Supabase Anda:
-//   Project Settings → API → Project URL dan anon public key.
-// Anon key aman ditaruh di sini karena akses dibatasi Row Level
-// Security (lihat supabase/schema_supabase.sql).
-// JANGAN pernah menaruh service_role key di file ini.
+// Konfigurasi backend — Absensi Online ICMI Koordinator Wilayah Aceh
+// Backend: Google Spreadsheet + Google Apps Script (Web App).
+// Isi URL Web App Apps Script Anda (berakhiran /exec), hasil
+// Deploy > Web app (Execute as: Me, Who has access: Anyone).
+// Token admin TIDAK ditaruh di sini; token disimpan di
+// Script Properties Apps Script (ADMIN_TOKEN).
 // ============================================================
-window.SUPABASE_URL = "https://gbdewlgsvogmiqtgwieh.supabase.co";        // contoh: https://abcdefgh.supabase.co
-window.SUPABASE_ANON_KEY = "sb_publishable_6fUCN16BWVL7kCQN9Yxo-A_udXsyOjV";
+window.APPS_SCRIPT_URL = "ISI_URL_APPS_SCRIPT_ANDA"; // contoh: https://script.google.com/macros/s/AKfyc.../exec

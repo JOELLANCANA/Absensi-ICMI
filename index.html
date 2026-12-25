@@ -5,11 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Absensi Online — ICMI Koordinator Wilayah Aceh</title>
 <style>
-  :root{
-    --hijau:#0b6e4f; --hijau-gelap:#084c36; --emas:#c9a227;
-    --bg:#f4f6f5; --kartu:#ffffff; --teks:#1c2420; --redup:#5c6b63;
-    --garis:#dde5e0; --merah:#b3261e;
-  }
+  :root{--hijau:#0b6e4f;--hijau-gelap:#084c36;--emas:#c9a227;--bg:#f4f6f5;--kartu:#fff;--teks:#1c2420;--redup:#5c6b63;--garis:#dde5e0;--merah:#b3261e}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--teks)}
   header{background:linear-gradient(160deg,var(--hijau),var(--hijau-gelap));color:#fff;text-align:center;padding:26px 16px 20px}
@@ -18,335 +14,303 @@
   header p{margin:0;opacity:.92;font-size:.95rem}
   header .tanggal{margin-top:8px;font-size:.85rem;opacity:.85}
   main{max-width:760px;margin:0 auto;padding:16px 14px 48px}
-  .angka{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:-6px 0 16px}
+  .angka{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}
   .angka .kotak{background:var(--kartu);border:1px solid var(--garis);border-top:4px solid var(--emas);border-radius:14px;padding:14px 6px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
   .angka .nilai{font-size:2rem;font-weight:800;line-height:1;color:var(--hijau-gelap)}
   .angka .label{margin-top:6px;font-size:.78rem;color:var(--redup);text-transform:uppercase;letter-spacing:.04em}
   .kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
   .kartu h2{margin:0 0 12px;font-size:1.05rem;color:var(--hijau-gelap)}
   label{display:block;font-size:.85rem;color:var(--redup);margin:10px 0 4px}
-  input[type=search],select{width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;font-size:1rem;background:#fff}
-  input[type=search]:focus,select:focus{outline:2px solid var(--hijau);border-color:var(--hijau)}
-  .hasil{margin-top:12px;max-height:320px;overflow:auto;border:1px solid var(--garis);border-radius:10px}
-  .hasil:empty{border:none}
-  .hasil button{display:block;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid var(--garis);padding:11px 12px;cursor:pointer;font-size:.95rem}
-  .hasil button:last-child{border-bottom:none}
-  .hasil button:hover,.hasil button.terpilih{background:#e9f4ee}
-  .hasil .meta{display:block;font-size:.8rem;color:var(--redup);margin-top:2px}
-  .kosong{padding:14px;color:var(--redup);font-size:.9rem;text-align:center}
-  .terpilih-box{display:none;margin-top:14px;background:#e9f4ee;border:1px solid #bcdccb;border-radius:10px;padding:12px}
-  .terpilih-box .nama{font-weight:700}
-  .terpilih-box .meta{font-size:.85rem;color:var(--redup)}
-  button.utama{width:100%;margin-top:12px;padding:14px;border:none;border-radius:10px;background:var(--hijau);color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer}
-  button.utama:disabled{background:#9db8ac;cursor:not-allowed}
-  button.sekunder{padding:10px 14px;border:1px solid var(--hijau);border-radius:10px;background:#fff;color:var(--hijau-gelap);font-weight:600;cursor:pointer}
-  .pesan{display:none;border-radius:10px;padding:12px;margin-bottom:16px;font-size:.95rem}
-  .pesan.sukses{display:block;background:#e6f4ec;border:1px solid #a9d6bc;color:var(--hijau-gelap)}
-  .pesan.gagal{display:block;background:#fdecea;border:1px solid #f3c2bf;color:var(--merah)}
-  .pesan.info{display:block;background:#fff8e1;border:1px solid #ecd28a;color:#6b5510}
+  input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;font-size:1rem;background:#fff;font-family:inherit}
+  button{background:var(--hijau);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:1rem;font-weight:700;cursor:pointer;width:100%;margin-top:12px}
+  button:disabled{opacity:.55}
+  button.kecil{width:auto;padding:7px 12px;font-size:.85rem;margin:0}
+  button.merah{background:var(--merah)}
+  button.abu{background:#e7edea;color:var(--teks)}
+  .hasil{border:1px solid var(--garis);border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .hasil .info small{color:var(--redup);display:block}
+  .pesan{padding:12px;border-radius:10px;margin-bottom:16px;display:none}
+  .pesan.ok{background:#e2f2e9;color:var(--hijau-gelap);display:block}
+  .pesan.err{background:#fdecea;color:var(--merah);display:block}
   .tab{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-  .tab button{flex:1;min-width:130px;padding:10px;border-radius:10px;border:1px solid var(--garis);background:#fff;font-weight:600;cursor:pointer}
-  .tab button.aktif{background:var(--hijau);color:#fff;border-color:var(--hijau)}
-  ol.daftar{margin:0;padding-left:22px;max-height:420px;overflow:auto}
-  ol.daftar li{padding:7px 0;border-bottom:1px solid var(--garis);font-size:.93rem}
-  ol.daftar li:last-child{border-bottom:none}
-  ol.daftar .meta{display:block;font-size:.78rem;color:var(--redup)}
-  .jam{float:right;color:var(--hijau);font-weight:600;font-size:.85rem}
-  .rekap-baris{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-  .rekap-baris>div{flex:1;min-width:160px}
-  footer{text-align:center;color:var(--redup);font-size:.8rem;padding:0 16px 28px}
+  .tab button{width:auto;margin:0;background:#e7edea;color:var(--teks);padding:9px 14px;font-size:.9rem}
+  .tab button.aktif{background:var(--hijau);color:#fff}
+  ul.daftar{list-style:none;margin:0;padding:0}
+  ul.daftar li{padding:9px 2px;border-bottom:1px solid var(--garis);display:flex;justify-content:space-between;gap:10px;align-items:center}
+  ul.daftar small{color:var(--redup);display:block}
+  .pengumuman{border-left:4px solid var(--emas);background:#fbf7e8;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .pengumuman b{display:block}
+  .sembunyi{display:none}
+  .bahan-item{border:1px solid var(--garis);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+  .bahan-item .jenis{display:inline-block;background:var(--hijau);color:#fff;border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:700;margin-bottom:4px}
+  .bahan-item small{color:var(--redup);display:block}
+  a.btn-unduh{background:var(--emas);color:#231a00;font-weight:800;text-decoration:none;border-radius:10px;padding:12px 16px;white-space:nowrap}
 </style>
 </head>
 <body>
-
 <header>
   <img class="logo" src="https://icmi.id/assets/img/logo.png" alt="Logo ICMI">
   <h1>ICMI Koordinator Wilayah Aceh</h1>
   <p>Absensi Online Pengurus Periode 2026–2031</p>
-  <p class="tanggal" id="tanggalHariIni"></p>
+  <div class="tanggal" id="tanggalHariIni"></div>
 </header>
-
 <main>
   <div class="pesan" id="pesan"></div>
 
-  <section class="angka" aria-label="Ringkasan kehadiran">
+  <section class="angka">
     <div class="kotak"><div class="nilai" id="angkaSudah">–</div><div class="label">Sudah Absensi</div></div>
     <div class="kotak"><div class="nilai" id="angkaBelum">–</div><div class="label">Belum Absensi</div></div>
-    <div class="kotak"><div class="nilai" id="angkaTotal">–</div><div class="label">Total Keseluruhan</div></div>
+    <div class="kotak"><div class="nilai" id="angkaTotal">421</div><div class="label">Total Keseluruhan</div></div>
   </section>
 
   <section class="kartu">
-    <h2>Absensi Kehadiran</h2>
-    <p style="margin:0;font-size:.9rem;color:var(--redup)">
-      Hanya nama yang terdaftar dalam SK Pengurus ICMI Aceh 2026–2031 yang dapat melakukan absensi.
-      Cari dan pilih nama Anda dari daftar berikut.
-    </p>
-    <label for="cari">Cari nama</label>
-    <input type="search" id="cari" placeholder="Ketik nama peserta…" autocomplete="off">
-    <label for="filterUnit">Filter unit / dewan / departemen</label>
-    <select id="filterUnit"><option value="">Semua unit</option></select>
-    <div class="hasil" id="hasilCari"></div>
+    <h2>Pengumuman</h2>
+    <div id="daftarPengumuman"><p style="color:var(--redup)">Memuat…</p></div>
+  </section>
 
-    <div class="terpilih-box" id="kotakTerpilih">
-      <div class="nama" id="namaTerpilih"></div>
-      <div class="meta" id="metaTerpilih"></div>
-    </div>
-    <button class="utama" id="tombolHadir" disabled>Hadir</button>
+  <section class="kartu">
+    <h2>Absensi</h2>
+    <label for="cari">Cari nama Anda (hanya nama dalam daftar SK)</label>
+    <input type="search" id="cari" placeholder="Ketik nama…" autocomplete="off">
+    <label for="filterUnit">Unit</label>
+    <select id="filterUnit"><option value="">Semua unit</option></select>
+    <div id="hasilCari"></div>
+  </section>
+
+  <section class="kartu" id="kartuBahan">
+    <h2>📥 Download Bahan</h2>
+    <p style="color:var(--redup);margin-top:0">Bahan materi (PDF / PowerPoint / Excel / Word) dapat diunduh langsung oleh peserta, tanpa login.</p>
+    <div id="daftarBahan"><p style="color:var(--redup)">Memuat…</p></div>
   </section>
 
   <section class="kartu">
     <h2>Daftar Kehadiran Hari Ini</h2>
     <div class="tab">
-      <button id="tabSudah" class="aktif" type="button">Sudah Absensi (<span id="hitungSudah">0</span>)</button>
-      <button id="tabBelum" type="button">Belum Absensi (<span id="hitungBelum">0</span>)</button>
+      <button id="tabSudah" class="aktif" type="button">Sudah Absensi</button>
+      <button id="tabBelum" type="button">Belum Absensi</button>
+      <button id="tabRekap" type="button">Rekap</button>
     </div>
-    <ol class="daftar" id="daftarKehadiran"></ol>
+    <div id="panelDaftar"></div>
+    <div id="panelRekap" class="sembunyi">
+      <label for="tanggalRekap">Tanggal rekap</label>
+      <input type="date" id="tanggalRekap">
+      <button type="button" id="btnRekap">Lihat Rekap</button>
+      <button type="button" id="btnCsv" class="abu">Unduh Rekap CSV</button>
+      <div id="hasilRekap" style="margin-top:12px"></div>
+    </div>
   </section>
 
   <section class="kartu">
-    <h2>Rekap</h2>
-    <div class="rekap-baris">
-      <div>
-        <label for="tanggalRekap">Tanggal rekap</label>
-        <input type="date" id="tanggalRekap" style="width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;font-size:1rem">
-      </div>
-      <button class="sekunder" id="tombolCsv" type="button">Unduh Rekap CSV</button>
+    <h2>Admin</h2>
+    <div id="loginAdmin">
+      <label for="tokenAdmin">Token admin</label>
+      <input type="password" id="tokenAdmin" placeholder="Masukkan token admin" autocomplete="off">
+      <button type="button" id="btnLogin">Login Admin</button>
     </div>
-    <p id="ringkasRekap" style="font-size:.9rem;color:var(--redup);margin:12px 0 0"></p>
+    <div id="dashboardAdmin" class="sembunyi">
+      <p><b>Dashboard Admin</b> — <span id="ringkasanAdmin"></span></p>
+      <button type="button" id="btnReset" class="merah">Reset Absensi Hari Ini</button>
+      <h3 style="margin:20px 0 4px">Pengumuman</h3>
+      <label>Judul</label><input id="pgJudul">
+      <label>Isi</label><textarea id="pgIsi" rows="3"></textarea>
+      <button type="button" id="btnPgTambah">Tambah Pengumuman</button>
+      <div id="adminPengumuman" style="margin-top:12px"></div>
+      <h3 style="margin:20px 0 4px">Bahan (PDF / PowerPoint / Excel / Word)</h3>
+      <label>Nama file</label><input id="bhNama" placeholder="mis. Materi Rapat.pdf">
+      <label>Jenis</label>
+      <select id="bhJenis"><option>PDF</option><option>PowerPoint</option><option>Excel</option><option>Word</option></select>
+      <label>Tautan file (Google Drive / URL publik)</label><input id="bhUrl" placeholder="https://…">
+      <button type="button" id="btnBhTambah">Tambah Bahan</button>
+      <div id="adminBahan" style="margin-top:12px"></div>
+      <button type="button" id="btnLogout" class="abu">Keluar Admin</button>
+    </div>
   </section>
 </main>
-
-<footer>ICMI Koordinator Wilayah Aceh • Absensi Online Pengurus 2026–2031</footer>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
 (function(){
-  "use strict";
+  var API = window.APPS_SCRIPT_URL || '';
+  var state = null, tabAktif = 'sudah', token = sessionStorage.getItem('tokenAdmin') || '';
   var $ = function(id){ return document.getElementById(id); };
-  var pesanEl = $("pesan");
-
-  function tampilPesan(jenis, teks){
-    pesanEl.className = "pesan " + jenis;
-    pesanEl.textContent = teks;
-    pesanEl.scrollIntoView({behavior:"smooth", block:"center"});
+  function pesan(teks, ok){
+    var el = $('pesan'); el.textContent = teks; el.className = 'pesan ' + (ok ? 'ok' : 'err');
+    window.scrollTo({top:0, behavior:'smooth'});
   }
-
-  // Tanggal hari ini menurut zona Asia/Jakarta (YYYY-MM-DD)
-  function tanggalJakarta(d){
-    return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(d || new Date());
+  function esc(s){ return String(s||'').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function siap(){
+    if (!API || API.indexOf('ISI_URL') === 0) {
+      pesan('Backend belum terhubung. Admin: deploy Apps Script lalu isi APPS_SCRIPT_URL di config.js.', false);
+      return false;
+    }
+    return true;
   }
-  function jamJakarta(iso){
-    return new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"}).format(new Date(iso)) + " WIB";
+  function apiGet(params){
+    var q = Object.keys(params).map(function(k){ return k + '=' + encodeURIComponent(params[k]); }).join('&');
+    return fetch(API + '?' + q).then(function(r){ return r.json(); });
   }
-  $("tanggalHariIni").textContent = new Intl.DateTimeFormat("id-ID",{
-    timeZone:"Asia/Jakarta",weekday:"long",day:"numeric",month:"long",year:"numeric"
-  }).format(new Date());
-  $("tanggalRekap").value = tanggalJakarta();
-
-  // --- Cek konfigurasi backend ---
-  var url = window.SUPABASE_URL, anon = window.SUPABASE_ANON_KEY;
-  if(!url || !anon || url.indexOf("ISI_") === 0 || anon.indexOf("ISI_") === 0){
-    tampilPesan("info","Backend belum terhubung. Isi SUPABASE_URL dan SUPABASE_ANON_KEY pada file config.js, lalu muat ulang halaman ini.");
-    return;
+  function apiPost(body){
+    return fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) })
+      .then(function(r){ return r.json(); });
   }
-  var db = window.supabase.createClient(url, anon);
-
-  var peserta = [];        // seluruh daftar dari tabel peserta
-  var hadirHariIni = {};   // peserta_id -> waktu_hadir (ISO)
-  var terpilih = null;     // peserta yang dipilih dari daftar
-  var tabAktif = "sudah";
-
-  function escapeHtml(s){
-    return String(s == null ? "" : s).replace(/[&<>"']/g,function(c){
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  function muat(){
+    if (!siap()) return;
+    apiGet({action:'state'}).then(function(d){
+      if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
+      state = d; render();
+    }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
+  }
+  function render(){
+    $('tanggalHariIni').textContent = state.tanggal;
+    $('angkaSudah').textContent = state.ringkasan.sudah;
+    $('angkaBelum').textContent = state.ringkasan.belum;
+    $('angkaTotal').textContent = state.ringkasan.total;
+    $('ringkasanAdmin').textContent = 'Sudah ' + state.ringkasan.sudah + ' · Belum ' + state.ringkasan.belum + ' · Total ' + state.ringkasan.total;
+    var units = [], sel = $('filterUnit'), nilai = sel.value;
+    state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
+    sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
+    sel.value = nilai;
+    $('daftarPengumuman').innerHTML = state.pengumuman.length ? state.pengumuman.map(function(p){
+      return '<div class="pengumuman"><b>' + esc(p.judul) + '</b>' + esc(p.isi) + '<small style="display:block;color:var(--redup)">' + esc(p.tanggal) + '</small></div>';
+    }).join('') : '<p style="color:var(--redup)">Belum ada pengumuman.</p>';
+    $('daftarBahan').innerHTML = state.bahan.length ? state.bahan.map(function(b){
+      return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(b.tanggal) + '</small></div>' +
+        '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
+    }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
+    renderCari(); renderDaftar(); renderAdmin();
+  }
+  function renderCari(){
+    var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
+    if (!state || q.length < 2) { $('hasilCari').innerHTML = q ? '<p style="color:var(--redup)">Ketik minimal 2 huruf.</p>' : ''; return; }
+    var cocok = state.peserta.filter(function(p){
+      return p.nama.toLowerCase().indexOf(q) >= 0 && (!unit || p.unit === unit);
+    }).slice(0, 20);
+    $('hasilCari').innerHTML = cocok.length ? cocok.map(function(p){
+      var tombol = p.hadir
+        ? '<span style="color:var(--hijau);font-weight:700">Sudah hadir ' + esc(p.waktu) + '</span>'
+        : '<button class="kecil" data-hadir="' + p.id + '">Hadir</button>';
+      return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>' + tombol + '</div>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan dalam daftar SK.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hadir]'), function(b){
+      b.onclick = function(){ absen(Number(b.getAttribute('data-hadir')), b); };
     });
   }
-
-  function perbaruiAngka(){
-    var total = peserta.length;
-    var sudah = Object.keys(hadirHariIni).length;
-    $("angkaSudah").textContent = sudah;
-    $("angkaBelum").textContent = total - sudah;
-    $("angkaTotal").textContent = total;
-    $("hitungSudah").textContent = sudah;
-    $("hitungBelum").textContent = total - sudah;
+  function absen(id, btn){
+    btn.disabled = true;
+    apiPost({action:'absen', peserta_id:id}).then(function(d){
+      if (d.ok) { pesan('Absensi tercatat. Terima kasih. Bahan dapat diunduh di bagian Download Bahan.', true); muat(); }
+      else { pesan(d.error || 'Gagal absensi', false); btn.disabled = false; if (d.sudah_hadir) muat(); }
+    }).catch(function(e){ pesan('Gagal: ' + e.message, false); btn.disabled = false; });
   }
-
-  function renderHasil(){
-    var kata = $("cari").value.trim().toLowerCase();
-    var unit = $("filterUnit").value;
-    var kotak = $("hasilCari");
-    if(!kata && !unit){ kotak.innerHTML = ""; return; }
-    var hasil = peserta.filter(function(p){
-      if(hadirHariIni[p.id]) return false;               // sudah hadir: hilang dari pilihan
-      if(unit && p.unit !== unit) return false;
-      if(kata && p.nama.toLowerCase().indexOf(kata) === -1) return false;
-      return true;
-    }).slice(0, 50);
-    if(!hasil.length){
-      kotak.innerHTML = '<div class="kosong">Nama tidak ditemukan dalam daftar SK, atau sudah melakukan absensi hari ini.</div>';
-      return;
-    }
-    kotak.innerHTML = hasil.map(function(p){
-      var kelas = (terpilih && terpilih.id === p.id) ? ' class="terpilih"' : "";
-      return "<button type=\"button\" data-id=\"" + p.id + "\"" + kelas + ">" +
-        escapeHtml(p.nama) +
-        '<span class="meta">' + escapeHtml(p.jabatan) + " — " + escapeHtml(p.unit) + "</span></button>";
-    }).join("");
-    Array.prototype.forEach.call(kotak.querySelectorAll("button[data-id]"), function(btn){
-      btn.addEventListener("click", function(){
-        pilihPeserta(peserta.find(function(p){ return String(p.id) === btn.dataset.id; }));
-      });
-    });
+  function barisPeserta(p, admin){
+    var kanan = p.hadir ? esc(p.waktu) : '';
+    if (admin && p.hadir) kanan += ' <button class="kecil merah" data-batal="' + p.id + '">Batalkan</button>';
+    return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
   }
-
-  function pilihPeserta(p){
-    terpilih = p || null;
-    if(terpilih){
-      $("kotakTerpilih").style.display = "block";
-      $("namaTerpilih").textContent = terpilih.nama;
-      $("metaTerpilih").textContent = terpilih.jabatan + " — " + terpilih.unit;
-      $("tombolHadir").disabled = false;
-    } else {
-      $("kotakTerpilih").style.display = "none";
-      $("tombolHadir").disabled = true;
-    }
-    renderHasil();
-  }
-
   function renderDaftar(){
-    var daftar = $("daftarKehadiran");
-    var baris = peserta.filter(function(p){
-      return tabAktif === "sudah" ? !!hadirHariIni[p.id] : !hadirHariIni[p.id];
+    if (!state) return;
+    var daftar = state.peserta.filter(function(p){ return tabAktif === 'sudah' ? p.hadir : !p.hadir; });
+    $('panelDaftar').innerHTML = daftar.length
+      ? '<ul class="daftar">' + daftar.map(function(p){ return barisPeserta(p, !!token); }).join('') + '</ul>'
+      : '<p style="color:var(--redup)">Kosong.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-batal]'), function(b){
+      b.onclick = function(){
+        if (!confirm('Batalkan kehadiran peserta ini hari ini?')) return;
+        apiPost({action:'batalkan', token:token, peserta_id:Number(b.getAttribute('data-batal'))})
+          .then(function(d){ if (d.ok) muat(); else pesan(d.error, false); });
+      };
     });
-    if(tabAktif === "sudah"){
-      baris.sort(function(a,b){ return hadirHariIni[a.id] < hadirHariIni[b.id] ? -1 : 1; });
-    }
-    if(!baris.length){
-      daftar.innerHTML = '<li class="kosong" style="list-style:none">' +
-        (tabAktif === "sudah" ? "Belum ada peserta yang absensi hari ini." : "Semua peserta sudah absensi hari ini.") + "</li>";
-      return;
-    }
-    daftar.innerHTML = baris.map(function(p){
-      var jam = tabAktif === "sudah" ? '<span class="jam">' + jamJakarta(hadirHariIni[p.id]) + "</span>" : "";
-      return "<li>" + jam + escapeHtml(p.nama) +
-        '<span class="meta">' + escapeHtml(p.jabatan) + " — " + escapeHtml(p.unit) + "</span></li>";
-    }).join("");
   }
-
-  function segarkanTampilan(){ perbaruiAngka(); renderHasil(); renderDaftar(); }
-
-  async function muatData(){
-    var hariIni = tanggalJakarta();
-    var q1 = await db.from("peserta").select("id,nama,jabatan,unit").order("id");
-    if(q1.error){ tampilPesan("gagal","Gagal memuat daftar peserta: " + q1.error.message); return; }
-    peserta = q1.data || [];
-
-    var q2 = await db.from("kehadiran").select("peserta_id,waktu_hadir").eq("tanggal", hariIni);
-    if(q2.error){ tampilPesan("gagal","Gagal memuat data kehadiran: " + q2.error.message); return; }
-    hadirHariIni = {};
-    (q2.data || []).forEach(function(k){ hadirHariIni[k.peserta_id] = k.waktu_hadir; });
-
-    var units = [];
-    peserta.forEach(function(p){ if(units.indexOf(p.unit) === -1) units.push(p.unit); });
-    $("filterUnit").innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){
-      return '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + "</option>";
-    }).join("");
-
-    segarkanTampilan();
-    perbaruiRingkasanRekap();
+  function renderAdmin(){
+    $('loginAdmin').className = token ? 'sembunyi' : '';
+    $('dashboardAdmin').className = token ? '' : 'sembunyi';
+    if (!token || !state) return;
+    $('adminPengumuman').innerHTML = state.pengumuman.map(function(p){
+      return '<div class="hasil"><div class="info"><b>' + esc(p.judul) + '</b><small>' + esc(p.isi) + '</small></div>' +
+        '<button class="kecil abu" data-pg-ubah="' + p.id + '">Ubah</button>' +
+        '<button class="kecil merah" data-pg-hapus="' + p.id + '">Hapus</button></div>';
+    }).join('');
+    $('adminBahan').innerHTML = state.bahan.map(function(b){
+      return '<div class="hasil"><div class="info"><b>' + esc(b.nama_file) + '</b><small>' + esc(b.jenis) + '</small></div>' +
+        '<button class="kecil merah" data-bh-hapus="' + b.id + '">Hapus</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pg-hapus]'), function(b){
+      b.onclick = function(){ if (confirm('Hapus pengumuman ini?')) aksiAdmin({action:'pengumuman_hapus', id:Number(b.getAttribute('data-pg-hapus'))}); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pg-ubah]'), function(b){
+      b.onclick = function(){
+        var p = state.pengumuman.filter(function(x){ return x.id === Number(b.getAttribute('data-pg-ubah')); })[0];
+        var judul = prompt('Judul pengumuman', p.judul); if (judul === null) return;
+        var isi = prompt('Isi pengumuman', p.isi); if (isi === null) return;
+        aksiAdmin({action:'pengumuman_ubah', id:p.id, judul:judul, isi:isi});
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-bh-hapus]'), function(b){
+      b.onclick = function(){ if (confirm('Hapus bahan ini?')) aksiAdmin({action:'bahan_hapus', id:Number(b.getAttribute('data-bh-hapus'))}); };
+    });
   }
-
-  async function absen(){
-    if(!terpilih) return;
-    var tombol = $("tombolHadir");
-    tombol.disabled = true;
-    tombol.textContent = "Menyimpan…";
-    var hasil = await db.from("kehadiran")
-      .insert({ peserta_id: terpilih.id, tanggal: tanggalJakarta() })
-      .select("waktu_hadir").single();
-    tombol.textContent = "Hadir";
-    if(hasil.error){
-      // 23505 = unique violation: nama ini sudah absensi hari ini
-      if(hasil.error.code === "23505" || /duplicate|unique/i.test(hasil.error.message)){
-        tampilPesan("info", terpilih.nama + " sudah melakukan absensi hari ini.");
-        await muatData();
-        pilihPeserta(null);
-      } else {
-        tampilPesan("gagal","Absensi gagal disimpan: " + hasil.error.message);
-        tombol.disabled = false;
-      }
-      return;
-    }
-    hadirHariIni[terpilih.id] = hasil.data.waktu_hadir;
-    tampilPesan("sukses","Terima kasih, " + terpilih.nama + ". Kehadiran Anda tercatat pukul " + jamJakarta(hasil.data.waktu_hadir) + ".");
-    pilihPeserta(null);
-    $("cari").value = "";
-    segarkanTampilan();
-    perbaruiRingkasanRekap();
+  function aksiAdmin(body){
+    body.token = token;
+    return apiPost(body).then(function(d){
+      if (d.ok) { pesan('Berhasil.', true); muat(); } else pesan(d.error || 'Gagal', false);
+      return d;
+    }).catch(function(e){ pesan('Gagal: ' + e.message, false); });
   }
-
-  async function ambilRekap(tanggal){
-    var q = await db.from("kehadiran")
-      .select("peserta_id,waktu_hadir")
-      .eq("tanggal", tanggal)
-      .order("waktu_hadir");
-    if(q.error) throw q.error;
-    return q.data || [];
+  function setTab(t){
+    tabAktif = t;
+    $('tabSudah').className = t === 'sudah' ? 'aktif' : '';
+    $('tabBelum').className = t === 'belum' ? 'aktif' : '';
+    $('tabRekap').className = t === 'rekap' ? 'aktif' : '';
+    $('panelDaftar').className = t === 'rekap' ? 'sembunyi' : '';
+    $('panelRekap').className = t === 'rekap' ? '' : 'sembunyi';
+    if (t !== 'rekap') renderDaftar();
   }
-
-  async function perbaruiRingkasanRekap(){
-    var tanggal = $("tanggalRekap").value || tanggalJakarta();
-    try{
-      var rows = await ambilRekap(tanggal);
-      $("ringkasRekap").textContent =
-        "Tanggal " + tanggal + ": " + rows.length + " sudah absensi, " +
-        (peserta.length - rows.length) + " belum absensi, total " + peserta.length + " peserta.";
-    }catch(e){
-      $("ringkasRekap").textContent = "Rekap gagal dimuat: " + e.message;
-    }
-  }
-
-  function selCsv(v){ return '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"'; }
-
-  async function unduhCsv(){
-    var tanggal = $("tanggalRekap").value || tanggalJakarta();
-    try{
-      var rows = await ambilRekap(tanggal);
-      var peta = {};
-      rows.forEach(function(k){ peta[k.peserta_id] = k.waktu_hadir; });
-      var baris = [["No","Nama","Jabatan","Unit","Status","Waktu Hadir (WIB)"]];
-      peserta.forEach(function(p,i){
-        baris.push([i+1, p.nama, p.jabatan, p.unit,
-          peta[p.id] ? "Sudah Absensi" : "Belum Absensi",
-          peta[p.id] ? jamJakarta(peta[p.id]) : ""]);
-      });
-      var isi = "﻿" + baris.map(function(r){ return r.map(selCsv).join(","); }).join("\r\n");
-      var blob = new Blob([isi], {type:"text/csv;charset=utf-8"});
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "rekap-absensi-icmi-aceh-" + tanggal + ".csv";
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(a.href);
-    }catch(e){
-      tampilPesan("gagal","Unduh rekap gagal: " + e.message);
-    }
-  }
-
-  $("cari").addEventListener("input", renderHasil);
-  $("filterUnit").addEventListener("change", renderHasil);
-  $("tombolHadir").addEventListener("click", absen);
-  $("tombolCsv").addEventListener("click", unduhCsv);
-  $("tanggalRekap").addEventListener("change", perbaruiRingkasanRekap);
-  $("tabSudah").addEventListener("click", function(){
-    tabAktif = "sudah"; $("tabSudah").classList.add("aktif"); $("tabBelum").classList.remove("aktif"); renderDaftar();
-  });
-  $("tabBelum").addEventListener("click", function(){
-    tabAktif = "belum"; $("tabBelum").classList.add("aktif"); $("tabSudah").classList.remove("aktif"); renderDaftar();
-  });
-
-  muatData();
+  $('tabSudah').onclick = function(){ setTab('sudah'); };
+  $('tabBelum').onclick = function(){ setTab('belum'); };
+  $('tabRekap').onclick = function(){ setTab('rekap'); };
+  $('cari').oninput = renderCari;
+  $('filterUnit').onchange = renderCari;
+  $('tanggalRekap').value = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
+  var rekapData = null;
+  $('btnRekap').onclick = function(){
+    apiGet({action:'rekap', tanggal:$('tanggalRekap').value}).then(function(d){
+      if (!d.ok) { pesan(d.error, false); return; }
+      rekapData = d;
+      $('hasilRekap').innerHTML = '<p>Sudah <b>' + d.ringkasan.sudah + '</b> · Belum <b>' + d.ringkasan.belum + '</b> · Total <b>' + d.ringkasan.total + '</b></p>' +
+        '<ul class="daftar">' + d.peserta.filter(function(p){ return p.hadir; }).map(function(p){ return barisPeserta(p, false); }).join('') + '</ul>';
+    });
+  };
+  $('btnCsv').onclick = function(){
+    var d = rekapData || state; if (!d) return;
+    var csv = 'nama,jabatan,unit,status,waktu\n' + d.peserta.map(function(p){
+      return [p.nama, p.jabatan, p.unit, p.hadir ? 'Hadir' : 'Belum', p.waktu].map(function(v){
+        return '"' + String(v||'').replace(/"/g,'""') + '"';
+      }).join(',');
+    }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'rekap-absensi-' + d.tanggal + '.csv'; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('btnLogin').onclick = function(){
+    var t = $('tokenAdmin').value.trim(); if (!t) return;
+    apiPost({action:'admin_login', token:t}).then(function(d){
+      if (d.ok) { token = t; sessionStorage.setItem('tokenAdmin', t); pesan('Login admin berhasil.', true); render(); }
+      else pesan('Token admin salah.', false);
+    });
+  };
+  $('btnLogout').onclick = function(){ token = ''; sessionStorage.removeItem('tokenAdmin'); render(); };
+  $('btnReset').onclick = function(){
+    if (confirm('Reset semua absensi hari ini?')) aksiAdmin({action:'reset_hari'});
+  };
+  $('btnPgTambah').onclick = function(){
+    aksiAdmin({action:'pengumuman_tambah', judul:$('pgJudul').value, isi:$('pgIsi').value})
+      .then(function(){ $('pgJudul').value = ''; $('pgIsi').value = ''; });
+  };
+  $('btnBhTambah').onclick = function(){
+    aksiAdmin({action:'bahan_tambah', nama_file:$('bhNama').value, jenis:$('bhJenis').value, url:$('bhUrl').value})
+      .then(function(){ $('bhNama').value = ''; $('bhUrl').value = ''; });
+  };
+  muat();
 })();
 </script>
 </body>
