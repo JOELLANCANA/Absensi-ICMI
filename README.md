@@ -168,3 +168,25 @@ vercel-app/
 - Tombol Hadir/Diwakilkan optimistis: tampilan langsung berubah, konfirmasi server menyusul; gagal/dobel dikembalikan dengan pesan. Klik dobel dicegah.
 - Server: peserta & pengaturan di-cache 5 menit (invalidasi otomatis saat admin mengubah), lock anti-dobel hanya untuk aksi tulis cepat (upload Drive tidak memblokir absensi), absen menulis satu baris.
 - Wajib deploy ulang Apps Script versi baru (paste Code.gs → Deploy → Manage deployments → Edit → New version) agar endpoint ringkas aktif. Frontend lama/backend lama tetap jalan (polling gagal diam-diam dengan backoff) sampai deploy ulang.
+
+## Kartu Peserta (Tanda Bukti Kehadiran)
+
+- Peserta yang sudah absensi (Hadir/Diwakilkan) dapat **Download Kartu
+  Peserta**: panel kartu muncul setelah absensi berhasil, dan tombol
+  **🪪 Kartu Peserta** ada di daftar **Sudah Absensi**. Nama yang belum
+  absensi tidak dapat download kartu.
+- Kartu PNG 1080×1350 desain emerald-emas, logo resmi ICMI di bagian
+  atas, berisi nama, jabatan, unit, kegiatan MUKERWIL I ICMI Orwil
+  Aceh, Banda Aceh 29 Desember 2026, status Hadir/Diwakilkan (beserta
+  nama pewakil), waktu absensi, dan QR link situs.
+- Setiap download tercatat di sheet **KartuPeserta**
+  (peserta_id, nama, jabatan, unit, status, pewakil, waktu_absensi,
+  waktu_download, jumlah_download) lewat aksi `catatKartu`; data kartu
+  diambil server dari Peserta + Kehadiran, bukan kiriman client.
+- Admin: dashboard → **🪪 Kartu Peserta Tersimpan** → cari nama →
+  **Download Ulang** (render sama persis dari data tersimpan) dan lihat
+  jumlah download. Daftar/download ulang khusus admin (token, aksi
+  `daftarKartu`).
+- Wajib paste `Code.gs` terbaru + deploy Apps Script versi baru agar
+  pencatatan/daftar kartu aktif. Sebelum itu kartu tetap bisa
+  didownload peserta; pencatatan gagal diam-diam dengan catatan kecil.

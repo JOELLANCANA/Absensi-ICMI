@@ -109,6 +109,7 @@ function setup() {
   if (st.getLastRow() === 0) st.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   var pg2 = sheet_('Pengaturan');
   if (pg2.getLastRow() === 0) pg2.getRange(1,1,1,2).setValues([['kunci','nilai']]);
+  sheetKartu_(); // KartuPeserta: kartu yang sudah didownload peserta/admin
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
@@ -264,6 +265,7 @@ function doPost(e) {
       sheet_('Kehadiran').appendRow([id, tgl, jam, vs.status, vs.pewakil]);
       return json_({ ok:true, tanggal:tgl, waktu:jam, status_kehadiran:vs.status, pewakil:vs.pewakil });
     }
+    if (a === 'catatKartu') return json_(catatKartu_(body));
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
@@ -308,9 +310,68 @@ function doPost(e) {
     if (a === 'sertifikat_simpan') return json_(simpanSertifikat_(body));
     if (a === 'sertifikat_buka_tutup') return json_(bukaTutupSertifikat_(body));
     if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
+    if (a === 'daftarKartu') return json_({ ok:true, kartu: daftarKartu_() });
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { if (perluLock) lock.releaseLock(); }
+}
+
+// ---- Kartu Peserta (tanda bukti kehadiran) ----
+// Setiap download kartu (peserta setelah absensi, atau admin download
+// ulang) tercatat 1 baris per peserta di sheet KartuPeserta; download
+// berikutnya menaikkan jumlah_download + memperbarui waktu_download.
+// Data kartu selalu diambil dari server (Peserta + Kehadiran hari ini,
+// atau baris KartuPeserta tersimpan untuk download ulang admin), bukan
+// dari kiriman client, jadi nama yang belum absensi tidak bisa tercatat.
+var HEADER_KARTU = ['peserta_id','nama','jabatan','unit','status','pewakil',
+  'waktu_absensi','waktu_download','jumlah_download'];
+function sheetKartu_() {
+  var sh = sheet_('KartuPeserta');
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1,1,1,HEADER_KARTU.length).setValues([HEADER_KARTU]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function barisKartu_(r) {
+  return { peserta_id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]),
+    unit:String(r[3]), status:normalisasiStatus_(r[4]) || 'Hadir',
+    pewakil:String(r[5] || ''), waktu_absensi:String(r[6]),
+    waktu_download:formatTanggalWIB_(r[7]), jumlah_download:Number(r[8]) || 0 };
+}
+function daftarKartu_() {
+  return rows_(sheetKartu_()).map(barisKartu_).reverse(); // terbaru di atas
+}
+function catatKartu_(body) {
+  var id = Number(body.peserta_id);
+  var peserta = daftarPeserta_().filter(function(p){ return p.id === id; })[0];
+  if (!peserta) return { ok:false, error:'Nama tidak ada dalam daftar SK' };
+  var sh = sheetKartu_(), v = sh.getDataRange().getValues(), barisAda = -1;
+  for (var i = 1; i < v.length; i++)
+    if (Number(v[i][0]) === id) { barisAda = i; break; }
+  var hadir = kehadiranTanggal_(hariIni_())[id];
+  if (!hadir && barisAda < 0)
+    return { ok:false, belum_absensi:true,
+      error:'Nama ini belum absensi, kartu peserta belum dapat didownload.' };
+  // Sumber data: kehadiran hari ini bila ada; bila tidak (admin download
+  // ulang di hari lain), pakai data tersimpan agar kartu sama persis.
+  var data = hadir
+    ? { nama:peserta.nama, jabatan:peserta.jabatan, unit:peserta.unit,
+        status:hadir.status, pewakil:hadir.pewakil, waktu_absensi:hadir.waktu }
+    : { nama:String(v[barisAda][1]), jabatan:String(v[barisAda][2]),
+        unit:String(v[barisAda][3]), status:normalisasiStatus_(v[barisAda][4]) || 'Hadir',
+        pewakil:String(v[barisAda][5] || ''), waktu_absensi:String(v[barisAda][6]) };
+  var sekarang = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+  if (barisAda >= 0) {
+    var jumlah = (Number(v[barisAda][8]) || 0) + 1;
+    sh.getRange(barisAda + 1, 1, 1, HEADER_KARTU.length).setValues([[
+      id, data.nama, data.jabatan, data.unit, data.status, data.pewakil,
+      data.waktu_absensi, sekarang, jumlah ]]);
+    return { ok:true, peserta_id:id, jumlah_download:jumlah, waktu_download:sekarang };
+  }
+  sh.appendRow([id, data.nama, data.jabatan, data.unit, data.status,
+    data.pewakil, data.waktu_absensi, sekarang, 1]);
+  return { ok:true, peserta_id:id, jumlah_download:1, waktu_download:sekarang };
 }
 
 // Upload file bahan (admin): simpan ke folder Drive "ICMI MUBES",
