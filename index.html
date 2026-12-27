@@ -190,7 +190,7 @@
     <div class="kotak"><div class="nilai" id="angkaBelum">–</div><div class="label">Belum Absensi</div></div>
     <div class="kotak"><div class="nilai" id="angkaTotal">422</div><div class="label">Total Keseluruhan</div></div>
   </section>
-  <div class="rincian-angka" id="rincianAngka">Hadir – · Diwakilkan –</div>
+  <div class="rincian-angka" id="rincianAngka">Hadir – · Diwakilkan – · Belum Absensi –</div>
   <div class="status-realtime" id="statusRealtime">● Menghubungkan…</div>
 
   <section class="banner-absensi menunggu sembunyi" id="bannerAbsensi" aria-live="polite">
@@ -375,16 +375,18 @@
     if (!p || !p.hadir) return '';
     return '<span class="label-status' + (p.status === 'Diwakilkan' ? ' diwakilkan' : '') + '">' + esc(labelStatus(p)) + '</span>';
   }
-  // Rincian Hadir/Diwakilkan dari ringkasan server; fallback hitung peserta.
+  // Rincian Hadir/Diwakilkan/Belum Absensi dari ringkasan server; fallback hitung peserta.
   function rincianRingkasan(d){
     var r = (d && d.ringkasan) || {};
-    if (typeof r.hadir === 'number' && typeof r.diwakilkan === 'number')
-      return { hadir:r.hadir, diwakilkan:r.diwakilkan };
     var ps = (d && d.peserta) || [];
-    return {
-      hadir: ps.filter(function(p){ return p.hadir && p.status !== 'Diwakilkan'; }).length,
-      diwakilkan: ps.filter(function(p){ return p.status === 'Diwakilkan'; }).length
-    };
+    var hadir = typeof r.hadir === 'number' ? r.hadir
+      : ps.filter(function(p){ return p.hadir && p.status !== 'Diwakilkan'; }).length;
+    var diwakilkan = typeof r.diwakilkan === 'number' ? r.diwakilkan
+      : ps.filter(function(p){ return p.status === 'Diwakilkan'; }).length;
+    var belum = typeof r.belum === 'number' ? r.belum
+      : (typeof r.total === 'number' && typeof r.sudah === 'number' ? r.total - r.sudah
+        : ps.filter(function(p){ return !p.hadir; }).length);
+    return { hadir:hadir, diwakilkan:diwakilkan, belum:belum };
   }
   function siap(){
     if (!API || API.indexOf('ISI_URL') === 0) {
@@ -479,7 +481,7 @@
     $('angkaBelum').textContent = state.ringkasan.belum;
     $('angkaTotal').textContent = state.ringkasan.total;
     var r = rincianRingkasan(state);
-    $('rincianAngka').textContent = 'Hadir ' + r.hadir + ' · Diwakilkan ' + r.diwakilkan;
+    $('rincianAngka').textContent = 'Hadir ' + r.hadir + ' · Diwakilkan ' + r.diwakilkan + ' · Belum Absensi ' + r.belum;
   }
   // ---- Jadwal buka/tutup absensi + countdown ----
   // Waktu jadwal dari admin (datetime-local) ditafsirkan Asia/Jakarta.
@@ -579,9 +581,9 @@
     $('angkaBelum').textContent = state.ringkasan.belum;
     $('angkaTotal').textContent = state.ringkasan.total;
     var rincian = rincianRingkasan(state);
-    $('rincianAngka').textContent = 'Hadir ' + rincian.hadir + ' · Diwakilkan ' + rincian.diwakilkan;
+    $('rincianAngka').textContent = 'Hadir ' + rincian.hadir + ' · Diwakilkan ' + rincian.diwakilkan + ' · Belum Absensi ' + rincian.belum;
     $('ringkasanAdmin').textContent = 'Sudah ' + state.ringkasan.sudah + ' (Hadir ' + rincian.hadir +
-      ' · Diwakilkan ' + rincian.diwakilkan + ') · Belum ' + state.ringkasan.belum + ' · Total ' + state.ringkasan.total;
+      ' · Diwakilkan ' + rincian.diwakilkan + ') · Belum Absensi ' + state.ringkasan.belum + ' · Total ' + state.ringkasan.total;
     var units = [], sel = $('filterUnit'), nilai = sel.value;
     state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
     sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
@@ -1096,7 +1098,7 @@
       rekapData = d;
       var rincianRekap = rincianRingkasan(d);
       $('hasilRekap').innerHTML = '<p>Sudah <b>' + d.ringkasan.sudah + '</b> (Hadir <b>' + rincianRekap.hadir +
-        '</b> · Diwakilkan <b>' + rincianRekap.diwakilkan + '</b>) · Belum <b>' + d.ringkasan.belum +
+        '</b> · Diwakilkan <b>' + rincianRekap.diwakilkan + '</b>) · Belum Absensi <b>' + d.ringkasan.belum +
         '</b> · Total <b>' + d.ringkasan.total + '</b></p>' +
         '<ul class="daftar">' + d.peserta.filter(function(p){ return p.hadir; }).map(function(p){ return barisPeserta(p, false); }).join('') + '</ul>';
     });
