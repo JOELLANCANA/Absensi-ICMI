@@ -117,16 +117,21 @@ vercel-app/
 ## Generator Sertifikat
 
 - Admin (dashboard → Generator Sertifikat): upload template gambar
-  PNG/JPG (maks 10 MB, tersimpan di Drive folder **ICMI MUBES**) atau
-  isi link template, judul kegiatan, tanggal kegiatan, waktu
-  **mulai** dan **selesai** generate, lalu aktifkan dan simpan.
-  Kosongkan bagian tengah template — nama peserta ditulis otomatis
-  di tengah, dengan jabatan/unit di bawahnya.
+  PNG/JPG **A4 landscape (297 × 210 mm)** (maks 10 MB, tersimpan di
+  Drive folder **ICMI MUBES**) atau isi link template, judul kegiatan,
+  tanggal kegiatan, waktu **mulai** dan **selesai** generate, lalu
+  aktifkan dan simpan. Kosongkan bagian tengah template — yang
+  tergenerate di atas template hanya **nama lengkap** dan **jabatan**
+  peserta sesuai data absensi (tanpa unit/status lain). Template
+  portrait/bukan rasio A4 landscape diberi peringatan saat upload dan
+  saat generate; template dimuat utuh (tidak dipotong) di tengah
+  halaman A4 landscape.
 - Peserta: bagian **Generator Sertifikat** di halaman depan. Hanya
   nama yang **sudah absensi** yang muncul dan dapat generate, dan
   hanya dalam kurun waktu yang ditentukan admin; di luar jadwal
-  tombol nonaktif dengan pesan buka/tutup. Hasil dapat diunduh PNG
-  atau di-print.
+  tombol nonaktif dengan pesan buka/tutup. Hasil selalu **A4
+  landscape** (PNG 3508 × 2480 px @300 dpi) untuk diunduh atau
+  di-print (`@page` A4 landscape, 297 × 210 mm).
 - Pengaturan tersimpan di sheet **Sertifikat** (kunci,nilai).
 - **Penting:** setelah update ini, deploy ulang Apps Script versi
   baru agar sheet/aksi sertifikat aktif — **Deploy → Manage
