@@ -110,6 +110,7 @@ function setup() {
   var pg2 = sheet_('Pengaturan');
   if (pg2.getLastRow() === 0) pg2.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   sheetKartu_(); // KartuPeserta: kartu yang sudah didownload peserta/admin
+  sheetKonfirmasi_(); // Konfirmasi: konfirmasi kehadiran sebelum hari-H
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
@@ -178,14 +179,47 @@ function kehadiranTanggal_(tanggal) {
   });
   return map;
 }
+
+// ---- Konfirmasi Kehadiran (sebelum hari-H) ----
+// Terpisah dari absensi hari-H: tidak mengubah angka absensi, kartu
+// peserta, maupun sertifikat. Sekali per peserta (anti-dobel di server,
+// di bawah LockService doPost). Sheet Konfirmasi(peserta_id,tanggal,waktu)
+// dibuat otomatis saat pertama dipakai, jadi setup() ulang tidak wajib.
+function sheetKonfirmasi_() {
+  var sh = sheet_('Konfirmasi');
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1,1,1,3).setValues([['peserta_id','tanggal','waktu']]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function petaKonfirmasi_() {
+  var map = {};
+  rows_(sheetKonfirmasi_()).forEach(function(r){
+    var t = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd') : String(r[1]);
+    map[Number(r[0])] = { tanggal:t, waktu:String(r[2]) };
+  });
+  return map;
+}
+function ringkasanKonfirmasi_(total) {
+  var map = petaKonfirmasi_();
+  var daftar = Object.keys(map).map(function(id){
+    return [Number(id), map[id].tanggal, map[id].waktu];
+  });
+  return { sudah:daftar.length, belum:total - daftar.length, total:total, daftar:daftar };
+}
 function state_(tanggal) {
   tanggal = tanggal || hariIni_();
   var hadir = kehadiranTanggal_(tanggal);
+  var konfirmasi = petaKonfirmasi_();
   var peserta = daftarPeserta_().map(function(p){
     p.hadir = Object.prototype.hasOwnProperty.call(hadir, p.id);
     p.waktu = p.hadir ? hadir[p.id].waktu : '';
     p.status = p.hadir ? hadir[p.id].status : ''; // 'Hadir' | 'Diwakilkan' | ''
     p.pewakil = p.hadir ? hadir[p.id].pewakil : '';
+    p.konfirmasi = Object.prototype.hasOwnProperty.call(konfirmasi, p.id);
+    p.tanggal_konfirmasi = p.konfirmasi ? konfirmasi[p.id].tanggal : '';
+    p.waktu_konfirmasi = p.konfirmasi ? konfirmasi[p.id].waktu : '';
     return p;
   });
   var sudah = peserta.filter(function(p){ return p.hadir; }).length;
@@ -199,6 +233,7 @@ function state_(tanggal) {
     bahan: daftarBahan_(),
     sertifikat: pengaturanSertifikat_(),
     absensi: statusAbsensi_(),
+    konfirmasi: ringkasanKonfirmasi_(peserta.length),
     sekarang: new Date().toISOString()
   };
 }
@@ -221,7 +256,8 @@ function ringkas_() {
                 belum:total - hadir.length, total:total },
     hadir:hadir,
     pengumuman:daftarPengumuman_(), bahan:daftarBahan_(),
-    sertifikat:pengaturanSertifikat_(), absensi:statusAbsensi_()
+    sertifikat:pengaturanSertifikat_(), absensi:statusAbsensi_(),
+    konfirmasi:ringkasanKonfirmasi_(total)
   };
   var sidik = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(isi));
   isi.versi = sidik.map(function(b){ return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
@@ -266,6 +302,18 @@ function doPost(e) {
       return json_({ ok:true, tanggal:tgl, waktu:jam, status_kehadiran:vs.status, pewakil:vs.pewakil });
     }
     if (a === 'catatKartu') return json_(catatKartu_(body));
+    if (a === 'konfirmasi') {
+      var idK = Number(body.peserta_id);
+      var adaK = daftarPeserta_().some(function(p){ return p.id === idK; });
+      if (!adaK) return json_({ ok:false, error:'Nama tidak ada dalam daftar SK' });
+      var prevK = petaKonfirmasi_()[idK];
+      if (prevK) return json_({ ok:false, sudah_konfirmasi:true,
+        tanggal_konfirmasi:prevK.tanggal, waktu_konfirmasi:prevK.waktu,
+        error:'Nama ini sudah melakukan konfirmasi kehadiran.' });
+      var tglK = hariIni_(), jamK = jamSekarang_();
+      sheetKonfirmasi_().appendRow([idK, tglK, jamK]);
+      return json_({ ok:true, tanggal_konfirmasi:tglK, waktu_konfirmasi:jamK });
+    }
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
@@ -311,6 +359,17 @@ function doPost(e) {
     if (a === 'sertifikat_buka_tutup') return json_(bukaTutupSertifikat_(body));
     if (a === 'uploadTemplateSertifikat') return json_(uploadTemplateSertifikat_(body));
     if (a === 'daftarKartu') return json_({ ok:true, kartu: daftarKartu_() });
+    if (a === 'konfirmasi_batalkan') { // admin: hapus konfirmasi 1 peserta
+      var shK = sheetKonfirmasi_(), vK = shK.getDataRange().getValues();
+      for (var n = vK.length - 1; n >= 1; n--)
+        if (Number(vK[n][0]) === Number(body.peserta_id)) shK.deleteRow(n + 1);
+      return json_({ ok:true });
+    }
+    if (a === 'konfirmasi_reset') { // admin: hapus semua konfirmasi
+      var shR = sheetKonfirmasi_();
+      if (shR.getLastRow() > 1) shR.deleteRows(2, shR.getLastRow() - 1);
+      return json_({ ok:true });
+    }
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
   finally { if (perluLock) lock.releaseLock(); }

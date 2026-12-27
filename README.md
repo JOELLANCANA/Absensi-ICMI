@@ -195,3 +195,26 @@ vercel-app/
 - Wajib paste `Code.gs` terbaru + deploy Apps Script versi baru agar
   pencatatan/daftar kartu aktif. Sebelum itu kartu tetap bisa
   didownload peserta; pencatatan gagal diam-diam dengan catatan kecil.
+
+## Konfirmasi Kehadiran
+
+- Tab bawah **✅ Konfirmasi** (5 tab: Absensi, Bahan, Sertifikat,
+  Pengumuman, Konfirmasi). Peserta memilih unit → nama muncul (hanya
+  daftar SK) → **✅ Konfirmasi Hadir**, sekali per peserta (anti-dobel
+  di server).
+- Angka real-time **Sudah Konfirmasi / Belum Konfirmasi / Total**;
+  daftar nama yang sudah konfirmasi (nama, jabatan/unit, tanggal +
+  waktu WIB) dan sisa yang belum konfirmasi dapat dilihat dan dicari
+  peserta.
+- Konfirmasi terpisah dari absensi hari-H: tidak mengubah angka
+  absensi, kartu peserta, maupun sertifikat.
+- Tersimpan di sheet **Konfirmasi** (peserta_id, tanggal, waktu) lewat
+  aksi `konfirmasi`; `state` dan `ringkas` memuat ringkasan + daftar
+  konfirmasi. Sheet dibuat otomatis saat pertama dipakai.
+- Admin (login): ringkasan + **Reset Semua Konfirmasi Kehadiran** di
+  dashboard, dan **Batalkan Konfirmasi** per peserta di daftar Sudah
+  Konfirmasi (aksi `konfirmasi_reset` / `konfirmasi_batalkan`, token).
+- Wajib paste `Code.gs` terbaru + deploy Apps Script versi baru
+  (Deploy → Manage deployments → Edit → New version) agar menu
+  konfirmasi aktif. Sebelum itu tab tampil dengan catatan menunggu
+  backend terbaru dan tombol konfirmasi nonaktif.

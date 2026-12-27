@@ -90,6 +90,12 @@
   .rincian-angka{text-align:center;color:var(--redup);font-weight:600;margin:-6px 0 16px;font-size:.95rem}
   .label-status{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;background:#e2f2e9;color:var(--hijau-gelap);border:1px solid var(--hijau);overflow-wrap:break-word}
   .label-status.diwakilkan{background:#fbf7e8;color:#5f4a0d;border-color:var(--emas)}
+  .label-status.konfirmasi{background:#e2f2e9;color:var(--hijau-gelap);border-color:var(--hijau)}
+  .kartu-konfirmasi{background:linear-gradient(180deg,#e3f2e8 0%,#fdf8e7 55%,#fffdf4 100%);border:3px solid var(--emas);border-top:8px solid var(--hijau);border-radius:20px;box-shadow:0 10px 28px rgba(4,61,42,.22),0 2px 8px rgba(4,61,42,.12);padding:22px 18px}
+  .kartu-konfirmasi h2{font-size:1.4rem;font-weight:900;color:var(--hijau-pekat);padding-bottom:10px;border-bottom:3px solid var(--emas)}
+  .kartu-konfirmasi label{font-size:1rem;font-weight:800;color:var(--hijau-pekat);margin:16px 0 8px}
+  .kartu-konfirmasi input,.kartu-konfirmasi select{background:#fff;border:2.5px solid var(--hijau);border-radius:14px;min-height:56px;padding:14px;font-weight:600}
+  .kartu-konfirmasi .hasil{background:#fff;border:2px solid var(--hijau)}
   .opsi-kehadiran{flex:1 1 100%;margin-top:2px}
   .opsi-kehadiran .tanya{font-weight:700;color:var(--hijau-gelap);margin:0 0 2px}
   .opsi-kehadiran .tombol-opsi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -122,8 +128,8 @@
   .kartu-absensi .hasil{background:#fff;border:2px solid var(--hijau)}
 
   .nav-bawah{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:linear-gradient(180deg,var(--hijau-gelap),var(--hijau-pekat));border-top:3px solid var(--emas);box-shadow:0 -4px 18px rgba(0,0,0,.28);padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
-  .nav-bawah button{flex:1 1 0;width:auto;min-height:58px;margin:0;padding:6px 2px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.8rem;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-  .nav-bawah button .ikon{font-size:1.35rem;line-height:1}
+  .nav-bawah button{flex:1 1 0;width:auto;min-width:0;min-height:58px;margin:0;padding:6px 1px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.66rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .nav-bawah button .ikon{font-size:1.2rem;line-height:1}
   .nav-bawah button.aktif{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;box-shadow:inset 0 0 0 1px rgba(35,26,0,.25)}
   .nav-bawah button:focus-visible{outline:3px solid var(--emas-terang);outline-offset:-3px}
   @media (min-width:560px){
@@ -293,6 +299,9 @@
       <button type="button" id="btnMuatKartu" class="abu">↻ Muat / Segarkan Daftar Kartu</button>
       <p id="statusKartuAdmin" style="color:var(--redup);margin:8px 0 0"></p>
       <div id="adminKartu" style="margin-top:12px"></div>
+      <h3 style="margin:20px 0 4px">✅ Konfirmasi Kehadiran</h3>
+      <p style="color:var(--redup);margin:4px 0 0" id="ringkasanKonfirmasiAdmin">Memuat…</p>
+      <button type="button" id="btnResetKonfirmasi" class="merah">Reset Semua Konfirmasi Kehadiran</button>
       <h3 style="margin:20px 0 4px">Generator Sertifikat</h3>
       <p style="color:var(--redup);margin:4px 0 0">Template gambar (PNG/JPG) ukuran <b>A4 landscape (297 × 210 mm)</b> — yang tergenerate di atas template hanya <b>nama lengkap</b> dan <b>jabatan</b> peserta sesuai data absensi, ditulis otomatis di tengah template. Kosongkan bagian tengah template untuk nama dan jabatan. Peserta berstatus <b>Diwakilkan</b> tetap tercatat absensi dan dapat generate sertifikat.</p>
       <label>Upload template sertifikat A4 landscape</label>
@@ -337,12 +346,44 @@
     <div id="daftarPengumuman"><p style="color:var(--redup)">Memuat…</p></div>
   </section>
 
+  <div class="panel-tab sembunyi" id="panelTabKonfirmasi" data-panel="konfirmasi">
+  <section class="angka">
+    <div class="kotak"><div class="nilai" id="angkaKonfirmasiSudah">–</div><div class="label">Sudah Konfirmasi</div></div>
+    <div class="kotak"><div class="nilai" id="angkaKonfirmasiBelum">–</div><div class="label">Belum Konfirmasi</div></div>
+    <div class="kotak"><div class="nilai" id="angkaKonfirmasiTotal">422</div><div class="label">Total Keseluruhan</div></div>
+  </section>
+  <div class="rincian-angka" id="rincianKonfirmasi">Sudah Konfirmasi – · Belum Konfirmasi – · Total –</div>
+
+  <section class="kartu kartu-konfirmasi">
+    <h2>✅ Konfirmasi Kehadiran</h2>
+    <p style="color:var(--hijau-pekat);margin-top:0;font-weight:600">Konfirmasi kehadiran Anda untuk MUKERWIL I ICMI Orwil Aceh, Banda Aceh, 29 Desember 2026. Konfirmasi ini terpisah dari absensi pada hari pelaksanaan.</p>
+    <p id="statusBackendKonfirmasi" style="color:var(--merah);font-weight:700;margin:0"></p>
+    <label for="konfCari">Cari nama Anda (hanya nama dalam daftar SK)</label>
+    <input type="search" id="konfCari" placeholder="Ketik nama…" autocomplete="off">
+    <label for="konfUnit">Unit</label>
+    <select id="konfUnit"><option value="">Semua unit</option></select>
+    <div id="hasilKonfirmasi"></div>
+  </section>
+
+  <section class="kartu">
+    <h2>Daftar Konfirmasi Kehadiran</h2>
+    <div class="tab">
+      <button id="tabKonfSudah" class="aktif" type="button">Sudah Konfirmasi</button>
+      <button id="tabKonfBelum" type="button">Belum Konfirmasi</button>
+    </div>
+    <label for="konfDaftarCari">Cari nama pada daftar</label>
+    <input type="search" id="konfDaftarCari" placeholder="Ketik nama…" autocomplete="off">
+    <div id="panelDaftarKonfirmasi"></div>
+  </section>
+  </div>
+
 </main>
 <nav class="nav-bawah" aria-label="Menu utama">
   <button type="button" class="aktif" data-tab="absensi" aria-current="page"><span class="ikon">🏠</span>Absensi</button>
   <button type="button" data-tab="bahan"><span class="ikon">📥</span>Bahan</button>
   <button type="button" data-tab="sertifikat"><span class="ikon">🎓</span>Sertifikat</button>
   <button type="button" data-tab="pengumuman"><span class="ikon">📢</span>Pengumuman</button>
+  <button type="button" data-tab="konfirmasi"><span class="ikon">✅</span>Konfirmasi</button>
 </nav>
 <div id="laporanCetak"></div>
 <div id="sertifikatCetak"></div>
@@ -356,6 +397,7 @@
   var selisihJamServer = 0, statusAbsensiTerakhir = '';
   var versiTerakhir = '', pollingJalan = false, pollingTimer = null, pollingGagal = 0;
   var absenBerjalan = {}; // id -> true, cegah klik dobel + lindungi optimistis dari polling
+  var konfirmasiBerjalan = {}, tabKonfirmasi = 'sudah', backendKonfirmasiAda = false;
   var kartuTerpilih = null; // data kartu peserta yang baru absensi (panel pratinjau)
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
   var $ = function(id){ return document.getElementById(id); };
@@ -408,7 +450,7 @@
     apiGet({action:'state'}).then(function(d){
       if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
       if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
-      state = d; render(); tandaiTerhubung(); jadwalkanPolling(5000);
+      state = d; backendKonfirmasiAda = !!d.konfirmasi; render(); tandaiTerhubung(); jadwalkanPolling(5000);
     }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
   }
   // ---- Real-time: polling ringkas 5 detik (tab terlihat saja) ----
@@ -469,11 +511,22 @@
     if (d.bahan) state.bahan = d.bahan;
     if (d.sertifikat) state.sertifikat = d.sertifikat;
     if (d.absensi) state.absensi = d.absensi;
+    if (d.konfirmasi) {
+      backendKonfirmasiAda = true;
+      var petaK = {};
+      (d.konfirmasi.daftar || []).forEach(function(k){ petaK[k[0]] = { tanggal:k[1], waktu:k[2] }; });
+      state.peserta.forEach(function(p){
+        if (konfirmasiBerjalan[p.id]) return;
+        var k = petaK[p.id];
+        p.konfirmasi = !!k; p.tanggal_konfirmasi = k ? k.tanggal : ''; p.waktu_konfirmasi = k ? k.waktu : '';
+      });
+      state.konfirmasi = d.konfirmasi;
+    }
     // Jangan ganggu admin yang sedang mengetik di dashboard.
     var mengetik = document.activeElement &&
       /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
       $('dashboardAdmin').contains(document.activeElement);
-    if (mengetik) { renderAngka(); renderBannerAbsensi(); renderCari(); renderDaftar(); renderSertifikat(); }
+    if (mengetik) { renderAngka(); renderBannerAbsensi(); renderCari(); renderDaftar(); renderSertifikat(); renderKonfirmasi(); }
     else render();
   }
   function renderAngka(){
@@ -588,6 +641,9 @@
     state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
     sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
     sel.value = nilai;
+    var selK = $('konfUnit'), nilaiK = selK.value;
+    selK.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
+    selK.value = nilaiK;
     $('daftarPengumuman').innerHTML = state.pengumuman.length ? state.pengumuman.map(function(p){
       return '<div class="pengumuman"><b>' + esc(p.judul) + '</b>' + esc(p.isi) + '<small style="display:block;color:var(--redup)">' + esc(formatTanggalWIB(p.tanggal)) + '</small></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada pengumuman.</p>';
@@ -595,7 +651,7 @@
       return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(formatTanggalWIB(b.tanggal)) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
-    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat();
+    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat(); renderKonfirmasi();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -726,6 +782,130 @@
         apiPost({action:'batalkan', token:token, peserta_id:Number(b.getAttribute('data-batal'))})
           .then(function(d){ if (d.ok) muat(); else pesan(d.error, false); });
       };
+    });
+  }
+
+  // ---- Konfirmasi Kehadiran (sebelum hari-H, terpisah dari absensi) ----
+  function ringkasanKonfirmasiLokal(){
+    var sudah = state.peserta.filter(function(p){ return p.konfirmasi; }).length;
+    return { sudah:sudah, belum:state.peserta.length - sudah, total:state.peserta.length };
+  }
+  function labelWaktuKonfirmasi(p){
+    if (!p.konfirmasi) return '';
+    var tgl = formatTanggalWIB(p.tanggal_konfirmasi);
+    var jam = String(p.waktu_konfirmasi || '').slice(0, 5).replace(':', '.');
+    return tgl + (jam ? ' pukul ' + jam + ' WIB' : '');
+  }
+  function renderKonfirmasi(){
+    if (!state) return;
+    var r = ringkasanKonfirmasiLokal();
+    $('angkaKonfirmasiSudah').textContent = r.sudah;
+    $('angkaKonfirmasiBelum').textContent = r.belum;
+    $('angkaKonfirmasiTotal').textContent = r.total;
+    $('rincianKonfirmasi').textContent = 'Sudah Konfirmasi ' + r.sudah +
+      ' · Belum Konfirmasi ' + r.belum + ' · Total ' + r.total;
+    $('statusBackendKonfirmasi').textContent = backendKonfirmasiAda ? '' :
+      'Menu konfirmasi menunggu backend terbaru: admin perlu paste Code.gs terbaru lalu Deploy versi baru di Apps Script.';
+    var rk = $('ringkasanKonfirmasiAdmin');
+    if (rk) rk.textContent = 'Sudah Konfirmasi ' + r.sudah + ' · Belum Konfirmasi ' +
+      r.belum + ' · Total ' + r.total + '. Batalkan konfirmasi per peserta dari tab Konfirmasi (daftar Sudah Konfirmasi) saat login admin.';
+    renderCariKonfirmasi(); renderDaftarKonfirmasi();
+  }
+  function renderCariKonfirmasi(){
+    if (!state) return;
+    var q = $('konfCari').value.trim().toLowerCase(), unit = $('konfUnit').value;
+    if (!unit && q.length < 2) {
+      $('hasilKonfirmasi').innerHTML = q
+        ? '<p style="color:var(--redup)">Ketik minimal 2 huruf, atau pilih unit untuk melihat nama peserta.</p>'
+        : '<p style="color:var(--hijau-pekat);font-weight:700">👆 Pilih unit, nama peserta akan muncul.</p>';
+      return;
+    }
+    var cocok = state.peserta.filter(function(p){
+      return (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
+    }).slice(0, unit ? 100 : 20);
+    $('hasilKonfirmasi').innerHTML = cocok.length ? cocok.map(function(p){
+      var isi = '<div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>';
+      if (p.konfirmasi) {
+        isi += '<span style="font-weight:700"><span class="label-status konfirmasi">✅ Sudah Konfirmasi</span> ' +
+          '<span style="color:var(--hijau)">' + esc(labelWaktuKonfirmasi(p)) + '</span></span>';
+      } else {
+        isi += '<button type="button" class="kecil" data-konfirmasi="' + p.id + '"' +
+          (backendKonfirmasiAda ? '' : ' disabled title="Menunggu backend terbaru"') + '>✅ Konfirmasi Hadir</button>';
+      }
+      return '<div class="hasil">' + isi + '</div>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan dalam daftar SK.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-konfirmasi]'), function(b){
+      b.onclick = function(){ konfirmasiHadir(Number(b.getAttribute('data-konfirmasi')), b); };
+    });
+  }
+  function renderDaftarKonfirmasi(){
+    if (!state) return;
+    $('tabKonfSudah').className = tabKonfirmasi === 'sudah' ? 'aktif' : '';
+    $('tabKonfBelum').className = tabKonfirmasi === 'belum' ? 'aktif' : '';
+    var r = ringkasanKonfirmasiLokal();
+    $('tabKonfSudah').textContent = 'Sudah Konfirmasi (' + r.sudah + ')';
+    $('tabKonfBelum').textContent = 'Belum Konfirmasi (' + r.belum + ')';
+    var q = $('konfDaftarCari').value.trim().toLowerCase();
+    var daftar = state.peserta.filter(function(p){
+      return (tabKonfirmasi === 'sudah' ? p.konfirmasi : !p.konfirmasi) &&
+        (!q || p.nama.toLowerCase().indexOf(q) >= 0);
+    });
+    $('panelDaftarKonfirmasi').innerHTML = daftar.length
+      ? '<ul class="daftar">' + daftar.map(function(p){
+          var kanan = p.konfirmasi
+            ? '<span class="label-status konfirmasi">✅ Sudah Konfirmasi</span> ' + esc(labelWaktuKonfirmasi(p))
+            : '<span style="color:var(--redup)">Belum konfirmasi</span>';
+          if (token && p.konfirmasi)
+            kanan += '<div class="aksi-baris" style="margin-top:6px"><button class="kecil merah" data-batal-konfirmasi="' + p.id + '">Batalkan Konfirmasi</button></div>';
+          return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
+        }).join('') + '</ul>'
+      : '<p style="color:var(--redup)">' + (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-batal-konfirmasi]'), function(b){
+      b.onclick = function(){
+        if (!confirm('Batalkan konfirmasi kehadiran peserta ini?')) return;
+        apiPost({action:'konfirmasi_batalkan', token:token, peserta_id:Number(b.getAttribute('data-batal-konfirmasi'))})
+          .then(function(d){ if (d.ok) { pesan('Konfirmasi peserta dibatalkan.', true); muat(); } else pesan(d.error, false); });
+      };
+    });
+  }
+  function konfirmasiHadir(id, btn){
+    if (konfirmasiBerjalan[id]) return;
+    var p = state.peserta.filter(function(x){ return x.id === id; })[0];
+    if (!p || p.konfirmasi) return;
+    konfirmasiBerjalan[id] = true;
+    if (btn) btn.disabled = true;
+    var sekarang = new Date(Date.now() + selisihJamServer);
+    p.konfirmasi = true;
+    p.tanggal_konfirmasi = sekarang.toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
+    p.waktu_konfirmasi = sekarang.toLocaleTimeString('id-ID',
+      {timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+    renderKonfirmasi();
+    apiPost({action:'konfirmasi', peserta_id:id}).then(function(d){
+      delete konfirmasiBerjalan[id];
+      if (d.ok) {
+        backendKonfirmasiAda = true;
+        p.tanggal_konfirmasi = d.tanggal_konfirmasi || p.tanggal_konfirmasi;
+        p.waktu_konfirmasi = d.waktu_konfirmasi || p.waktu_konfirmasi;
+        pesan('Konfirmasi kehadiran tercatat. Terima kasih, sampai jumpa di MUKERWIL I ICMI Orwil Aceh.', true);
+        renderKonfirmasi(); jadwalkanPolling(800);
+      } else if (d.sudah_konfirmasi) {
+        p.konfirmasi = true;
+        p.tanggal_konfirmasi = d.tanggal_konfirmasi || p.tanggal_konfirmasi;
+        p.waktu_konfirmasi = d.waktu_konfirmasi || p.waktu_konfirmasi;
+        pesan(d.error || 'Nama ini sudah melakukan konfirmasi kehadiran.', false);
+        renderKonfirmasi();
+      } else {
+        p.konfirmasi = false; p.tanggal_konfirmasi = ''; p.waktu_konfirmasi = '';
+        if (/token admin|aksi tidak dikenal/i.test(d.error || '')) backendKonfirmasiAda = false;
+        pesan(backendKonfirmasiAda ? (d.error || 'Gagal konfirmasi')
+          : 'Menu konfirmasi belum aktif di backend. Admin perlu paste Code.gs terbaru lalu Deploy versi baru di Apps Script.', false);
+        renderKonfirmasi();
+      }
+    }).catch(function(e){
+      delete konfirmasiBerjalan[id];
+      p.konfirmasi = false; p.tanggal_konfirmasi = ''; p.waktu_konfirmasi = '';
+      pesan('Gagal terhubung: ' + e.message + ' — periksa internet, coba lagi.', false);
+      renderKonfirmasi();
     });
   }
   // ---- Kartu Peserta (tanda bukti kehadiran) ----
@@ -1090,6 +1270,15 @@
   $('tabRekap').onclick = function(){ setTab('rekap'); };
   $('cari').oninput = renderCari;
   $('filterUnit').onchange = renderCari;
+  $('konfCari').oninput = renderCariKonfirmasi;
+  $('konfUnit').onchange = renderCariKonfirmasi;
+  $('konfDaftarCari').oninput = renderDaftarKonfirmasi;
+  $('tabKonfSudah').onclick = function(){ tabKonfirmasi = 'sudah'; renderDaftarKonfirmasi(); };
+  $('tabKonfBelum').onclick = function(){ tabKonfirmasi = 'belum'; renderDaftarKonfirmasi(); };
+  $('btnResetKonfirmasi').onclick = function(){
+    if (!confirm('Reset SEMUA konfirmasi kehadiran? Daftar sudah konfirmasi akan dikosongkan.')) return;
+    aksiAdmin({action:'konfirmasi_reset'});
+  };
   $('tanggalRekap').value = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
   var rekapData = null;
   $('btnRekap').onclick = function(){
@@ -1437,7 +1626,7 @@
   };
 
 
-  // ---- Tab bawah: Absensi | Bahan | Sertifikat | Pengumuman ----
+  // ---- Tab bawah: Absensi | Bahan | Sertifikat | Pengumuman | Konfirmasi ----
   function tampilTab(nama){
     Array.prototype.forEach.call(document.querySelectorAll('.panel-tab'), function(p){
       p.classList.toggle('sembunyi', p.getAttribute('data-panel') !== nama);
