@@ -111,6 +111,15 @@
   button.btn-kartu{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00}
   #kanvasKartu{width:min(100%,360px);height:auto;display:block;margin:12px auto;border:1px solid var(--garis);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
   .aksi-baris{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  /* Kartu Absensi dibuat menonjol agar peserta langsung melihatnya */
+  .kartu-absensi{background:linear-gradient(180deg,#e3f2e8 0%,#fdf8e7 55%,#fffdf4 100%);border:3px solid var(--emas);border-top:8px solid var(--hijau);border-radius:20px;box-shadow:0 10px 28px rgba(4,61,42,.22),0 2px 8px rgba(4,61,42,.12);padding:22px 18px}
+  .kartu-absensi h2{font-size:1.55rem;font-weight:900;letter-spacing:.01em;color:var(--hijau-pekat);padding-bottom:10px;border-bottom:3px solid var(--emas);margin-bottom:6px}
+  .kartu-absensi label{font-size:1.02rem;font-weight:800;color:var(--hijau-pekat);margin:18px 0 8px}
+  .kartu-absensi input,.kartu-absensi select{background:#fff;border:2.5px solid var(--hijau);border-radius:14px;min-height:56px;padding:14px;font-weight:600;box-shadow:inset 0 2px 5px rgba(4,61,42,.08)}
+  .kartu-absensi input::placeholder{color:#5a6d62;font-weight:500}
+  .kartu-absensi input:focus,.kartu-absensi select:focus{outline:3px solid rgba(201,162,39,.75);outline-offset:2px;border-color:var(--emas)}
+  .kartu-absensi .petunjuk-absensi{color:var(--hijau-pekat);font-weight:700;font-size:1rem;background:rgba(255,255,255,.75);border-left:5px solid var(--emas);border-radius:10px;padding:11px 13px;margin:16px 0 0}
+  .kartu-absensi .hasil{background:#fff;border:2px solid var(--hijau)}
 
   .nav-bawah{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:linear-gradient(180deg,var(--hijau-gelap),var(--hijau-pekat));border-top:3px solid var(--emas);box-shadow:0 -4px 18px rgba(0,0,0,.28);padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
   .nav-bawah button{flex:1 1 0;width:auto;min-height:58px;margin:0;padding:6px 2px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.8rem;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -208,8 +217,8 @@
     </div>
   </section>
 
-  <section class="kartu">
-    <h2>Absensi</h2>
+  <section class="kartu kartu-absensi">
+    <h2>✅ Absensi</h2>
     <label for="cari">Cari nama Anda (hanya nama dalam daftar SK)</label>
     <input type="search" id="cari" placeholder="Ketik nama…" autocomplete="off">
     <label for="filterUnit">Unit</label>
@@ -587,7 +596,7 @@
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
     if (!state) return;
-    if (!unit && q.length < 2) { $('hasilCari').innerHTML = q ? '<p style="color:var(--redup)">Ketik minimal 2 huruf, atau pilih unit untuk melihat nama peserta.</p>' : '<p style="color:var(--redup)">Pilih unit, nama peserta akan muncul.</p>'; return; }
+    if (!unit && q.length < 2) { $('hasilCari').innerHTML = q ? '<p class="petunjuk-absensi">Ketik minimal 2 huruf, atau pilih unit untuk melihat nama peserta.</p>' : '<p class="petunjuk-absensi">👆 Pilih unit, nama peserta akan muncul.</p>'; return; }
     var cocok = state.peserta.filter(function(p){
       return (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
     }).slice(0, unit ? 100 : 20);
