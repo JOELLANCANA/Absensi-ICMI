@@ -91,9 +91,20 @@ function izinDrive() {
 
 function setup() {
   var p = sheet_('Peserta');
+  // Komisi peserta ada di kolom J sheet Peserta (diisi manual panitia);
+  // simpan dulu per id agar setup() ulang tidak menghapusnya.
+  var komisiLama = {};
+  if (p.getLastRow() > 1) {
+    p.getRange(2,1,p.getLastRow()-1,10).getValues().forEach(function(r){
+      if (r[9]) komisiLama[Number(r[0])] = String(r[9]).trim();
+    });
+  }
   p.clear();
   p.getRange(1,1,1,4).setValues([['id','nama','jabatan','unit']]);
+  p.getRange(1,10).setValue('komisi');
   p.getRange(2,1,PESERTA_AWAL.length,4).setValues(PESERTA_AWAL);
+  var kolomKomisi = PESERTA_AWAL.map(function(r){ return [komisiLama[Number(r[0])] || '']; });
+  p.getRange(2,10,PESERTA_AWAL.length,1).setValues(kolomKomisi);
   p.setFrozenRows(1);
   var k = sheet_('Kehadiran');
   if (k.getLastRow() === 0) k.getRange(1,1,1,5).setValues([['peserta_id','tanggal','waktu','status','pewakil']]);
@@ -111,6 +122,7 @@ function setup() {
   if (pg2.getLastRow() === 0) pg2.getRange(1,1,1,2).setValues([['kunci','nilai']]);
   sheetKartu_(); // KartuPeserta: kartu yang sudah didownload peserta/admin
   sheetKonfirmasi_(); // Konfirmasi: konfirmasi kehadiran sebelum hari-H
+  sheetKehadiranKomisi_(); // KehadiranKomisi: absensi per komisi
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
@@ -118,7 +130,8 @@ function daftarPeserta_() {
   var c = cacheAmbil_('peserta');
   if (c) return c;
   var daftar = rows_(sheet_('Peserta')).map(function(r){
-    return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]) };
+    return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]),
+             komisi:String(r[9] || '').trim() }; // kolom J sheet Peserta
   });
   cacheSimpan_('peserta', daftar);
   return daftar;
@@ -208,15 +221,66 @@ function ringkasanKonfirmasi_(total) {
   });
   return { sudah:daftar.length, belum:total - daftar.length, total:total, daftar:daftar };
 }
+// ---- Absensi Per Komisi ----
+// Komisi peserta dari kolom J sheet Peserta (mis. Komisi I..IV); yang
+// kolom J-nya kosong belum masuk komisi. Kehadiran komisi disimpan
+// terpisah di sheet KehadiranKomisi(peserta_id,komisi,tanggal,waktu,
+// status,pewakil) agar tidak mengubah absensi utama/konfirmasi/kartu/
+// sertifikat. Aturan sama dengan absensi utama: mengikuti jadwal
+// buka/tutup, Hadir/Diwakilkan (pewakil wajib), sekali per peserta,
+// dan peserta yang sudah absensi utama tidak bisa absensi komisi lagi.
+function sheetKehadiranKomisi_() {
+  var sh = sheet_('KehadiranKomisi');
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1,1,1,6).setValues([['peserta_id','komisi','tanggal','waktu','status','pewakil']]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function petaKehadiranKomisi_(tanggal) {
+  var map = {};
+  rows_(sheetKehadiranKomisi_()).forEach(function(r){
+    var t = r[2] instanceof Date ? Utilities.formatDate(r[2], TZ, 'yyyy-MM-dd') : String(r[2]);
+    if (t === tanggal) map[Number(r[0])] = {
+      komisi:String(r[1] || ''), waktu:String(r[3]),
+      status: normalisasiStatus_(r[4]) || 'Hadir', pewakil:String(r[5] || '')
+    };
+  });
+  return map;
+}
+function ringkasanKomisi_(peserta, tanggal) {
+  var map = petaKehadiranKomisi_(tanggal);
+  var per = {}, tanpaKomisi = 0;
+  peserta.forEach(function(p){
+    if (!p.komisi) { tanpaKomisi++; return; }
+    if (!per[p.komisi]) per[p.komisi] = { komisi:p.komisi, hadir:0, diwakilkan:0, sudah:0, belum:0, total:0 };
+    var k = per[p.komisi]; k.total++;
+    var h = map[p.id];
+    if (h) { k.sudah++; if (h.status === 'Diwakilkan') k.diwakilkan++; else k.hadir++; }
+    else k.belum++;
+  });
+  var daftar = Object.keys(map).map(function(id){
+    var h = map[id];
+    return [Number(id), h.status, h.waktu, h.pewakil, h.komisi];
+  });
+  return { per_komisi:Object.keys(per).sort().map(function(n){ return per[n]; }),
+           tanpa_komisi:tanpaKomisi, daftar:daftar };
+}
 function state_(tanggal) {
   tanggal = tanggal || hariIni_();
   var hadir = kehadiranTanggal_(tanggal);
   var konfirmasi = petaKonfirmasi_();
+  var kehadiranKomisi = petaKehadiranKomisi_(tanggal);
   var peserta = daftarPeserta_().map(function(p){
     p.hadir = Object.prototype.hasOwnProperty.call(hadir, p.id);
     p.waktu = p.hadir ? hadir[p.id].waktu : '';
     p.status = p.hadir ? hadir[p.id].status : ''; // 'Hadir' | 'Diwakilkan' | ''
     p.pewakil = p.hadir ? hadir[p.id].pewakil : '';
+    var hk = kehadiranKomisi[p.id];
+    p.komisi_hadir = !!hk;
+    p.status_komisi = hk ? hk.status : '';
+    p.pewakil_komisi = hk ? hk.pewakil : '';
+    p.waktu_komisi = hk ? hk.waktu : '';
     p.konfirmasi = Object.prototype.hasOwnProperty.call(konfirmasi, p.id);
     p.tanggal_konfirmasi = p.konfirmasi ? konfirmasi[p.id].tanggal : '';
     p.waktu_konfirmasi = p.konfirmasi ? konfirmasi[p.id].waktu : '';
@@ -234,6 +298,7 @@ function state_(tanggal) {
     sertifikat: pengaturanSertifikat_(),
     absensi: statusAbsensi_(),
     konfirmasi: ringkasanKonfirmasi_(peserta.length),
+    komisi: ringkasanKomisi_(peserta, tanggal),
     sekarang: new Date().toISOString()
   };
 }
@@ -257,7 +322,8 @@ function ringkas_() {
     hadir:hadir,
     pengumuman:daftarPengumuman_(), bahan:daftarBahan_(),
     sertifikat:pengaturanSertifikat_(), absensi:statusAbsensi_(),
-    konfirmasi:ringkasanKonfirmasi_(total)
+    konfirmasi:ringkasanKonfirmasi_(total),
+    komisi:ringkasanKomisi_(daftarPeserta_(), tanggal)
   };
   var sidik = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(isi));
   isi.versi = sidik.map(function(b){ return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
@@ -314,6 +380,33 @@ function doPost(e) {
       sheetKonfirmasi_().appendRow([idK, tglK, jamK]);
       return json_({ ok:true, tanggal_konfirmasi:tglK, waktu_konfirmasi:jamK });
     }
+    if (a === 'absenKomisi') {
+      var statusAbsK = statusAbsensi_();
+      if (!statusAbsK.terbuka)
+        return json_({ ok:false, absensi_tutup:true, error:statusAbsK.pesan });
+      var idKom = Number(body.peserta_id);
+      var pesertaKom = daftarPeserta_().filter(function(p){ return p.id === idKom; })[0];
+      if (!pesertaKom) return json_({ ok:false, error:'Nama tidak ada dalam daftar SK' });
+      if (!pesertaKom.komisi)
+        return json_({ ok:false, error:'Nama ini belum masuk komisi (kolom komisi pada data peserta masih kosong).' });
+      var vsK = validasiStatusKehadiran_(body);
+      if (vsK.error) return json_({ ok:false, status:'status_tidak_valid', error:vsK.error });
+      var tglKom = hariIni_();
+      var prevUtama = kehadiranTanggal_(tglKom)[idKom];
+      if (prevUtama) return json_({ ok:false, sudah_hadir:true, status_kehadiran:prevUtama.status,
+        pewakil:prevUtama.pewakil, waktu:prevUtama.waktu,
+        error:'Sudah melakukan absensi utama hari ini (' + labelStatus_(prevUtama.status, prevUtama.pewakil) +
+              ') pukul ' + prevUtama.waktu + ', tidak dapat absensi komisi lagi.' });
+      var prevKom = petaKehadiranKomisi_(tglKom)[idKom];
+      if (prevKom) return json_({ ok:false, sudah_hadir_komisi:true, status_kehadiran:prevKom.status,
+        pewakil:prevKom.pewakil, waktu:prevKom.waktu, komisi:prevKom.komisi,
+        error:'Sudah melakukan absensi ' + prevKom.komisi + ' hari ini (' +
+              labelStatus_(prevKom.status, prevKom.pewakil) + ') pukul ' + prevKom.waktu });
+      var jamKom = jamSekarang_();
+      sheetKehadiranKomisi_().appendRow([idKom, pesertaKom.komisi, tglKom, jamKom, vsK.status, vsK.pewakil]);
+      return json_({ ok:true, tanggal:tglKom, waktu:jamKom, komisi:pesertaKom.komisi,
+                     status_kehadiran:vsK.status, pewakil:vsK.pewakil });
+    }
     // ---- Aksi admin: wajib token ----
     if (!cekAdmin_(body.token)) return json_({ ok:false, error:'Token admin salah' });
     if (a === 'admin_login') return json_({ ok:true });
@@ -368,6 +461,22 @@ function doPost(e) {
     if (a === 'konfirmasi_reset') { // admin: hapus semua konfirmasi
       var shR = sheetKonfirmasi_();
       if (shR.getLastRow() > 1) shR.deleteRows(2, shR.getLastRow() - 1);
+      return json_({ ok:true });
+    }
+    if (a === 'komisi_batalkan') { // admin: hapus absensi komisi 1 peserta hari ini
+      var shKom = sheetKehadiranKomisi_(), vKom = shKom.getDataRange().getValues();
+      for (var q = vKom.length - 1; q >= 1; q--) {
+        var tKom = vKom[q][2] instanceof Date ? Utilities.formatDate(vKom[q][2], TZ, 'yyyy-MM-dd') : String(vKom[q][2]);
+        if (Number(vKom[q][0]) === Number(body.peserta_id) && tKom === (body.tanggal || hariIni_())) shKom.deleteRow(q + 1);
+      }
+      return json_({ ok:true });
+    }
+    if (a === 'komisi_reset_hari') { // admin: hapus semua absensi komisi pada tanggal
+      var shKom2 = sheetKehadiranKomisi_(), vKom2 = shKom2.getDataRange().getValues(), tglKom2 = body.tanggal || hariIni_();
+      for (var q2 = vKom2.length - 1; q2 >= 1; q2--) {
+        var tKom2 = vKom2[q2][2] instanceof Date ? Utilities.formatDate(vKom2[q2][2], TZ, 'yyyy-MM-dd') : String(vKom2[q2][2]);
+        if (tKom2 === tglKom2) shKom2.deleteRow(q2 + 1);
+      }
       return json_({ ok:true });
     }
     return json_({ ok:false, error:'Aksi tidak dikenal' });

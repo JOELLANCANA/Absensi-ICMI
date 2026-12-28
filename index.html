@@ -128,7 +128,7 @@
   .kartu-absensi .hasil{background:#fff;border:2px solid var(--hijau)}
 
   .nav-bawah{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:linear-gradient(180deg,var(--hijau-gelap),var(--hijau-pekat));border-top:3px solid var(--emas);box-shadow:0 -4px 18px rgba(0,0,0,.28);padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
-  .nav-bawah button{flex:1 1 0;width:auto;min-width:0;min-height:58px;margin:0;padding:6px 1px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.66rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .nav-bawah button{flex:1 1 0;width:auto;min-width:0;min-height:58px;margin:0;padding:6px 1px;background:transparent;color:#cfe0d5;border-radius:12px;font-size:.6rem;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;font-weight:700;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
   .nav-bawah button .ikon{font-size:1.2rem;line-height:1}
   .nav-bawah button.aktif{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;box-shadow:inset 0 0 0 1px rgba(35,26,0,.25)}
   .nav-bawah button:focus-visible{outline:3px solid var(--emas-terang);outline-offset:-3px}
@@ -377,6 +377,36 @@
   </section>
   </div>
 
+  <div class="panel-tab sembunyi" id="panelTabKomisi" data-panel="komisi">
+  <section class="angka">
+    <div class="kotak"><div class="nilai" id="angkaKomisiHadir">–</div><div class="label">Hadir</div></div>
+    <div class="kotak"><div class="nilai" id="angkaKomisiDiwakilkan">–</div><div class="label">Diwakilkan</div></div>
+    <div class="kotak"><div class="nilai" id="angkaKomisiBelum">–</div><div class="label">Belum Absensi</div></div>
+  </section>
+  <div class="rincian-angka" id="rincianKomisi">Pilih komisi untuk melihat angka kehadiran.</div>
+
+  <section class="kartu kartu-absensi">
+    <h2>👥 Absensi Per Komisi</h2>
+    <p style="color:var(--hijau-pekat);margin-top:0;font-weight:600">Pilih komisi Anda, nama peserta komisi tersebut akan muncul. Absensi komisi mengikuti jadwal absensi utama dan hanya dapat dilakukan satu kali.</p>
+    <p id="statusBackendKomisi" style="color:var(--merah);font-weight:700;margin:0"></p>
+    <label for="komisiPilih">Komisi</label>
+    <select id="komisiPilih"><option value="">— Pilih komisi —</option></select>
+    <label for="komisiCari">Cari nama pada komisi ini</label>
+    <input type="search" id="komisiCari" placeholder="Ketik nama…" autocomplete="off">
+    <div id="hasilKomisi"></div>
+  </section>
+
+  <section class="kartu">
+    <h2>Daftar Absensi Komisi</h2>
+    <div id="ringkasanSemuaKomisi"></div>
+    <div class="tab" style="margin-top:12px">
+      <button id="tabKomisiSudah" class="aktif" type="button">Sudah Absensi</button>
+      <button id="tabKomisiBelum" type="button">Belum Absensi</button>
+    </div>
+    <div id="panelDaftarKomisi"></div>
+  </section>
+  </div>
+
 </main>
 <nav class="nav-bawah" aria-label="Menu utama">
   <button type="button" class="aktif" data-tab="absensi" aria-current="page"><span class="ikon">🏠</span>Absensi</button>
@@ -384,6 +414,7 @@
   <button type="button" data-tab="sertifikat"><span class="ikon">🎓</span>Sertifikat</button>
   <button type="button" data-tab="pengumuman"><span class="ikon">📢</span>Pengumuman</button>
   <button type="button" data-tab="konfirmasi"><span class="ikon">✅</span>Konfirmasi</button>
+  <button type="button" data-tab="komisi"><span class="ikon">👥</span>Komisi</button>
 </nav>
 <div id="laporanCetak"></div>
 <div id="sertifikatCetak"></div>
@@ -399,6 +430,7 @@
   var absenBerjalan = {}; // id -> true, cegah klik dobel + lindungi optimistis dari polling
   var konfirmasiBerjalan = {}, tabKonfirmasi = 'sudah', backendKonfirmasiAda = false;
   var daftarKonfirmasiPenuh = false; // false = hanya 5 konfirmasi terbaru
+  var komisiBerjalan = {}, tabKomisiDaftar = 'sudah', backendKomisiAda = false;
   var kartuTerpilih = null; // data kartu peserta yang baru absensi (panel pratinjau)
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
   var $ = function(id){ return document.getElementById(id); };
@@ -451,7 +483,7 @@
     apiGet({action:'state'}).then(function(d){
       if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
       if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
-      state = d; backendKonfirmasiAda = !!d.konfirmasi; render(); tandaiTerhubung(); jadwalkanPolling(5000);
+      state = d; backendKonfirmasiAda = !!d.konfirmasi; backendKomisiAda = !!d.komisi; render(); tandaiTerhubung(); jadwalkanPolling(5000);
     }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
   }
   // ---- Real-time: polling ringkas 5 detik (tab terlihat saja) ----
@@ -523,11 +555,23 @@
       });
       state.konfirmasi = d.konfirmasi;
     }
+    if (d.komisi) {
+      backendKomisiAda = true;
+      var petaKom = {};
+      (d.komisi.daftar || []).forEach(function(k){ petaKom[k[0]] = { status:k[1], waktu:k[2], pewakil:k[3] }; });
+      state.peserta.forEach(function(p){
+        if (komisiBerjalan[p.id]) return;
+        var h = petaKom[p.id];
+        p.komisi_hadir = !!h; p.status_komisi = h ? h.status : '';
+        p.waktu_komisi = h ? h.waktu : ''; p.pewakil_komisi = h ? h.pewakil : '';
+      });
+      state.komisi = d.komisi;
+    }
     // Jangan ganggu admin yang sedang mengetik di dashboard.
     var mengetik = document.activeElement &&
       /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
       $('dashboardAdmin').contains(document.activeElement);
-    if (mengetik) { renderAngka(); renderBannerAbsensi(); renderCari(); renderDaftar(); renderSertifikat(); renderKonfirmasi(); }
+    if (mengetik) { renderAngka(); renderBannerAbsensi(); renderCari(); renderDaftar(); renderSertifikat(); renderKonfirmasi(); renderKomisi(); }
     else render();
   }
   function renderAngka(){
@@ -652,7 +696,7 @@
       return '<div class="bahan-item"><div><span class="jenis">' + esc(b.jenis) + '</span><b style="display:block">' + esc(b.nama_file) + '</b><small>' + esc(formatTanggalWIB(b.tanggal)) + '</small></div>' +
         '<a class="btn-unduh" href="' + esc(b.url) + '" target="_blank" rel="noopener" download>⬇ Download</a></div>';
     }).join('') : '<p style="color:var(--redup)">Belum ada bahan.</p>';
-    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat(); renderKonfirmasi();
+    renderBannerAbsensi(); renderCari(); renderDaftar(); renderAdmin(); renderSertifikat(); renderKonfirmasi(); renderKomisi();
   }
   function renderCari(){
     var q = $('cari').value.trim().toLowerCase(), unit = $('filterUnit').value;
@@ -928,6 +972,203 @@
       p.konfirmasi = false; p.tanggal_konfirmasi = ''; p.waktu_konfirmasi = '';
       pesan('Gagal terhubung: ' + e.message + ' — periksa internet, coba lagi.', false);
       renderKonfirmasi();
+    });
+  }
+  // ---- Absensi Per Komisi ----
+  // Komisi peserta dari backend (kolom J sheet Peserta). Kehadiran komisi
+  // terpisah dari absensi utama; peserta yang sudah absensi utama tidak
+  // dapat absensi komisi lagi (ditegakkan juga di server).
+  function daftarNamaKomisi(){
+    var nama = [];
+    state.peserta.forEach(function(p){ if (p.komisi && nama.indexOf(p.komisi) < 0) nama.push(p.komisi); });
+    return nama.sort();
+  }
+  function ringkasanKomisiLokal(namaKomisi){
+    var anggota = state.peserta.filter(function(p){ return p.komisi === namaKomisi; });
+    return { total:anggota.length,
+      hadir:anggota.filter(function(p){ return p.komisi_hadir && p.status_komisi !== 'Diwakilkan'; }).length,
+      diwakilkan:anggota.filter(function(p){ return p.status_komisi === 'Diwakilkan'; }).length,
+      sudah:anggota.filter(function(p){ return p.komisi_hadir; }).length,
+      belum:anggota.filter(function(p){ return !p.komisi_hadir; }).length };
+  }
+  function labelStatusKomisi(p){
+    if (!p.komisi_hadir) return 'Belum';
+    return p.status_komisi === 'Diwakilkan'
+      ? 'Diwakilkan oleh ' + (String(p.pewakil_komisi || '').trim() || '-') : 'Hadir';
+  }
+  function renderKomisi(){
+    if (!state) return;
+    var sel = $('komisiPilih'), nilai = sel.value;
+    var namaKomisi = daftarNamaKomisi();
+    sel.innerHTML = '<option value="">— Pilih komisi —</option>' +
+      namaKomisi.map(function(n){ return '<option>' + esc(n) + '</option>'; }).join('');
+    sel.value = nilai;
+    $('statusBackendKomisi').textContent = backendKomisiAda ? '' :
+      'Menu komisi menunggu backend terbaru: admin perlu paste Code.gs terbaru lalu Deploy versi baru di Apps Script.';
+    var dipilih = sel.value;
+    if (dipilih) {
+      var r = ringkasanKomisiLokal(dipilih);
+      $('angkaKomisiHadir').textContent = r.hadir;
+      $('angkaKomisiDiwakilkan').textContent = r.diwakilkan;
+      $('angkaKomisiBelum').textContent = r.belum;
+      $('rincianKomisi').textContent = dipilih + ': Hadir ' + r.hadir + ' · Diwakilkan ' + r.diwakilkan +
+        ' · Belum Absensi ' + r.belum + ' · Total ' + r.total;
+    } else {
+      $('angkaKomisiHadir').textContent = '–';
+      $('angkaKomisiDiwakilkan').textContent = '–';
+      $('angkaKomisiBelum').textContent = '–';
+      var tanpa = state.peserta.filter(function(p){ return !p.komisi; }).length;
+      $('rincianKomisi').textContent = namaKomisi.length
+        ? 'Pilih komisi untuk melihat angka kehadiran.' + (tanpa ? ' (' + tanpa + ' peserta belum masuk komisi)' : '')
+        : 'Data komisi belum tersedia dari backend.';
+    }
+    $('ringkasanSemuaKomisi').innerHTML = namaKomisi.length
+      ? '<ul class="daftar">' + namaKomisi.map(function(n){
+          var r = ringkasanKomisiLokal(n);
+          return '<li><div>' + esc(n) + '<small>Total ' + r.total + ' peserta</small></div>' +
+            '<div>Hadir ' + r.hadir + ' · Diwakilkan ' + r.diwakilkan + ' · Belum Absensi ' + r.belum + '</div></li>';
+        }).join('') + '</ul>'
+      : '<p style="color:var(--redup)">Belum ada data komisi.</p>';
+    renderCariKomisi(); renderDaftarKomisi();
+  }
+  function renderCariKomisi(){
+    if (!state) return;
+    var dipilih = $('komisiPilih').value;
+    if (!dipilih) {
+      $('hasilKomisi').innerHTML = '<p class="petunjuk-absensi">👆 Pilih komisi, nama peserta akan muncul.</p>';
+      return;
+    }
+    var q = $('komisiCari').value.trim().toLowerCase();
+    var cocok = state.peserta.filter(function(p){
+      return p.komisi === dipilih && (!q || p.nama.toLowerCase().indexOf(q) >= 0);
+    }).slice(0, 150);
+    var terbuka = statusAbsensi().terbuka && backendKomisiAda;
+    $('hasilKomisi').innerHTML = cocok.length ? cocok.map(function(p){
+      var isi = '<div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>';
+      if (p.komisi_hadir) {
+        isi += '<span style="font-weight:700"><span class="label-status' +
+          (p.status_komisi === 'Diwakilkan' ? ' diwakilkan' : '') + '">' + esc(labelStatusKomisi(p)) + '</span> ' +
+          '<span style="color:var(--hijau)">' + esc(p.waktu_komisi) + '</span></span>';
+      } else if (p.hadir) {
+        isi += '<span style="font-weight:700">' + chipStatus(p) +
+          ' <span style="color:var(--redup)">sudah absensi utama</span></span>';
+      } else {
+        isi += '<div class="opsi-kehadiran"><p class="tanya">Catat kehadiran ' + esc(dipilih) + ' sebagai:</p>' +
+          '<div class="tombol-opsi">' +
+          '<button type="button" data-hadir-komisi="' + p.id + '"' + (terbuka ? '' : ' disabled title="Absensi belum dibuka / sudah ditutup"') + '>✅ Hadir</button>' +
+          '<button type="button" class="btn-diwakilkan" data-diwakilkan-komisi="' + p.id + '"' + (terbuka ? '' : ' disabled title="Absensi belum dibuka / sudah ditutup"') + '>👥 Diwakilkan</button>' +
+          '</div><div class="wadah-pewakil"></div></div>';
+      }
+      return '<div class="hasil">' + isi + '</div>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan pada komisi ini.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hadir-komisi]'), function(b){
+      b.onclick = function(){ absenKomisi(Number(b.getAttribute('data-hadir-komisi')), b, 'Hadir', ''); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-diwakilkan-komisi]'), function(b){
+      b.onclick = function(){
+        var wadah = b.closest('.hasil').querySelector('.wadah-pewakil');
+        if (wadah.innerHTML) { wadah.innerHTML = ''; return; }
+        wadah.innerHTML =
+          '<div class="form-pewakil">' +
+          '<label>Nama yang mewakili (wajib diisi)</label>' +
+          '<input type="text" class="input-pewakil" placeholder="Nama orang yang mewakili" autocomplete="off" maxlength="100">' +
+          '<p class="galat"></p>' +
+          '<button type="button" class="btn-simpan-pewakil">💾 Simpan Diwakilkan</button>' +
+          '<button type="button" class="abu btn-batal-pewakil">Batal</button>' +
+          '</div>';
+        var input = wadah.querySelector('.input-pewakil');
+        var galat = wadah.querySelector('.galat');
+        input.focus();
+        wadah.querySelector('.btn-batal-pewakil').onclick = function(){ wadah.innerHTML = ''; };
+        wadah.querySelector('.btn-simpan-pewakil').onclick = function(){
+          var pewakil = input.value.trim();
+          if (!pewakil) { galat.textContent = 'Nama yang mewakili wajib diisi.'; galat.style.display = 'block'; input.focus(); return; }
+          galat.style.display = 'none';
+          absenKomisi(Number(b.getAttribute('data-diwakilkan-komisi')), this, 'Diwakilkan', pewakil, galat);
+        };
+        input.onkeydown = function(e){
+          if (e.key === 'Enter') { e.preventDefault(); wadah.querySelector('.btn-simpan-pewakil').click(); }
+        };
+      };
+    });
+  }
+  function renderDaftarKomisi(){
+    if (!state) return;
+    var dipilih = $('komisiPilih').value;
+    $('tabKomisiSudah').className = tabKomisiDaftar === 'sudah' ? 'aktif' : '';
+    $('tabKomisiBelum').className = tabKomisiDaftar === 'belum' ? 'aktif' : '';
+    if (!dipilih) {
+      $('tabKomisiSudah').textContent = 'Sudah Absensi';
+      $('tabKomisiBelum').textContent = 'Belum Absensi';
+      $('panelDaftarKomisi').innerHTML = '<p style="color:var(--redup)">Pilih komisi terlebih dahulu.</p>';
+      return;
+    }
+    var r = ringkasanKomisiLokal(dipilih);
+    $('tabKomisiSudah').textContent = 'Sudah Absensi (' + r.sudah + ')';
+    $('tabKomisiBelum').textContent = 'Belum Absensi (' + r.belum + ')';
+    var daftar = state.peserta.filter(function(p){
+      return p.komisi === dipilih && (tabKomisiDaftar === 'sudah' ? p.komisi_hadir : !p.komisi_hadir);
+    });
+    $('panelDaftarKomisi').innerHTML = daftar.length
+      ? '<ul class="daftar">' + daftar.map(function(p){
+          var kanan = p.komisi_hadir
+            ? '<span class="label-status' + (p.status_komisi === 'Diwakilkan' ? ' diwakilkan' : '') + '">' +
+              esc(labelStatusKomisi(p)) + '</span> ' + esc(p.waktu_komisi)
+            : '<span style="color:var(--redup)">Belum absensi</span>';
+          if (token && p.komisi_hadir)
+            kanan += '<div class="aksi-baris" style="margin-top:6px"><button class="kecil merah" data-batal-komisi="' + p.id + '">Batalkan</button></div>';
+          return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
+        }).join('') + '</ul>'
+      : '<p style="color:var(--redup)">Kosong.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-batal-komisi]'), function(b){
+      b.onclick = function(){
+        if (!confirm('Batalkan absensi komisi peserta ini hari ini?')) return;
+        apiPost({action:'komisi_batalkan', token:token, peserta_id:Number(b.getAttribute('data-batal-komisi'))})
+          .then(function(d){ if (d.ok) muat(); else pesan(d.error, false); });
+      };
+    });
+  }
+  function absenKomisi(id, btn, statusKehadiran, pewakil, galat){
+    if (komisiBerjalan[id]) return;
+    var p = state.peserta.filter(function(x){ return x.id === id; })[0];
+    if (!p || p.komisi_hadir || p.hadir) return;
+    komisiBerjalan[id] = true;
+    if (btn) btn.disabled = true;
+    p.komisi_hadir = true; p.status_komisi = statusKehadiran; p.pewakil_komisi = pewakil || '';
+    p.waktu_komisi = new Date(Date.now() + selisihJamServer).toLocaleTimeString('id-ID',
+      {timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+    renderKomisi();
+    apiPost({action:'absenKomisi', peserta_id:id, status:statusKehadiran, pewakil:pewakil || ''}).then(function(d){
+      delete komisiBerjalan[id];
+      if (d.ok) {
+        backendKomisiAda = true;
+        p.waktu_komisi = d.waktu || p.waktu_komisi;
+        p.status_komisi = d.status_kehadiran || p.status_komisi; p.pewakil_komisi = d.pewakil || '';
+        pesan('Absensi ' + (d.komisi || p.komisi) + ' tercatat (' + labelStatusKomisi(p) + '). Terima kasih.', true);
+        renderKomisi(); jadwalkanPolling(800);
+      } else if (d.sudah_hadir_komisi) {
+        p.komisi_hadir = true; p.status_komisi = d.status_kehadiran || 'Hadir';
+        p.pewakil_komisi = d.pewakil || ''; p.waktu_komisi = d.waktu || p.waktu_komisi;
+        pesan(d.error || 'Sudah melakukan absensi komisi hari ini.', false);
+        renderKomisi();
+      } else if (d.sudah_hadir) {
+        p.komisi_hadir = false; p.status_komisi = ''; p.pewakil_komisi = ''; p.waktu_komisi = '';
+        p.hadir = true; p.status = d.status_kehadiran || 'Hadir'; p.pewakil = d.pewakil || ''; p.waktu = d.waktu || p.waktu;
+        hitungUlangRingkasan(); renderAngka(); renderCari(); renderDaftar(); renderKomisi();
+        pesan(d.error || 'Sudah melakukan absensi utama hari ini.', false);
+      } else {
+        p.komisi_hadir = false; p.status_komisi = ''; p.pewakil_komisi = ''; p.waktu_komisi = '';
+        if (/token admin|aksi tidak dikenal/i.test(d.error || '')) backendKomisiAda = false;
+        var teks = backendKomisiAda ? (d.error || 'Gagal absensi komisi')
+          : 'Menu komisi belum aktif di backend. Admin perlu paste Code.gs terbaru lalu Deploy versi baru di Apps Script.';
+        if (galat) { galat.textContent = teks; galat.style.display = 'block'; } else pesan(teks, false);
+        renderKomisi();
+      }
+    }).catch(function(e){
+      delete komisiBerjalan[id];
+      p.komisi_hadir = false; p.status_komisi = ''; p.pewakil_komisi = ''; p.waktu_komisi = '';
+      pesan('Gagal terhubung: ' + e.message + ' — periksa internet, coba lagi.', false);
+      renderKomisi();
     });
   }
   // ---- Kartu Peserta (tanda bukti kehadiran) ----
@@ -1297,6 +1538,10 @@
   $('konfDaftarCari').oninput = renderDaftarKonfirmasi;
   $('tabKonfSudah').onclick = function(){ tabKonfirmasi = 'sudah'; daftarKonfirmasiPenuh = false; renderDaftarKonfirmasi(); };
   $('tabKonfBelum').onclick = function(){ tabKonfirmasi = 'belum'; renderDaftarKonfirmasi(); };
+  $('komisiPilih').onchange = renderKomisi;
+  $('komisiCari').oninput = renderCariKomisi;
+  $('tabKomisiSudah').onclick = function(){ tabKomisiDaftar = 'sudah'; renderDaftarKomisi(); };
+  $('tabKomisiBelum').onclick = function(){ tabKomisiDaftar = 'belum'; renderDaftarKomisi(); };
   $('btnResetKonfirmasi').onclick = function(){
     if (!confirm('Reset SEMUA konfirmasi kehadiran? Daftar sudah konfirmasi akan dikosongkan.')) return;
     aksiAdmin({action:'konfirmasi_reset'});
@@ -1648,7 +1893,7 @@
   };
 
 
-  // ---- Tab bawah: Absensi | Bahan | Sertifikat | Pengumuman | Konfirmasi ----
+  // ---- Tab bawah: Absensi | Bahan | Sertifikat | Pengumuman | Konfirmasi | Komisi ----
   function tampilTab(nama){
     Array.prototype.forEach.call(document.querySelectorAll('.panel-tab'), function(p){
       p.classList.toggle('sembunyi', p.getAttribute('data-panel') !== nama);
