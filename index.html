@@ -150,10 +150,11 @@
     button{transition:none}
   }
   @page sertifikat{size:A4 landscape;margin:0}
+  @page laporan{size:A4 portrait;margin:14mm}
   @media print{
     body{background:#fff}
     header,main,.nav-bawah{display:none}
-    #laporanCetak{display:block;color:#000;font-size:12px}
+    #laporanCetak{display:block;color:#000;font-size:12px;page:laporan}
     body.cetak-sertifikat #laporanCetak{display:none}
     body.cetak-sertifikat #sertifikatCetak{display:block;page:sertifikat}
     body.cetak-poster #laporanCetak,body.cetak-poster #sertifikatCetak{display:none}
@@ -171,6 +172,11 @@
     #laporanCetak table{width:100%;border-collapse:collapse}
     #laporanCetak th,#laporanCetak td{border:1px solid #999;padding:5px 7px;text-align:left;vertical-align:top}
     #laporanCetak th{background:#eee}
+    #laporanCetak thead{display:table-header-group}
+    #laporanCetak tr{page-break-inside:avoid}
+    #laporanCetak .laporan-komisi{page-break-before:always}
+    #laporanCetak .laporan-komisi.pertama{page-break-before:auto}
+    #laporanCetak h3{font-size:15px;margin:0 0 6px;color:#043d2a}
   }
 </style>
 </head>
@@ -248,6 +254,9 @@
       <button type="button" id="btnRekap">Lihat Rekap</button>
       <button type="button" id="btnCsv" class="abu">Unduh Rekap CSV</button>
       <button type="button" id="btnPrint">🖨 Print Laporan Kehadiran</button>
+      <label for="komisiPrintPilih">Komisi untuk laporan per komisi</label>
+      <select id="komisiPrintPilih"><option value="">Semua Komisi</option></select>
+      <button type="button" id="btnPrintKomisi">🖨 Print Laporan Per Komisi</button>
       <div id="hasilRekap" style="margin-top:12px"></div>
     </div>
   </section>
@@ -1003,6 +1012,13 @@
     sel.innerHTML = '<option value="">— Pilih komisi —</option>' +
       namaKomisi.map(function(n){ return '<option>' + esc(n) + '</option>'; }).join('');
     sel.value = nilai;
+    var selPrint = $('komisiPrintPilih');
+    if (selPrint) {
+      var nilaiPrint = selPrint.value;
+      selPrint.innerHTML = '<option value="">Semua Komisi</option>' +
+        namaKomisi.map(function(n){ return '<option>' + esc(n) + '</option>'; }).join('');
+      selPrint.value = nilaiPrint;
+    }
     $('statusBackendKomisi').textContent = backendKomisiAda ? '' :
       'Menu komisi menunggu backend terbaru: admin perlu paste Code.gs terbaru lalu Deploy versi baru di Apps Script.';
     var dipilih = sel.value;
@@ -1589,6 +1605,52 @@
       '<table><thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Unit</th><th>Status</th><th>Waktu</th></tr></thead>' +
       '<tbody>' + baris + '</tbody></table>';
     window.print();
+  };
+  // Laporan kehadiran per komisi (admin saja): data diambil segar dari
+  // backend agar pembagian komisi kolom J sheet Peserta selalu terkini.
+  $('btnPrintKomisi').onclick = function(){
+    if (!token) return;
+    var dipilih = $('komisiPrintPilih').value;
+    var tombol = this;
+    tombol.disabled = true;
+    apiGet({action:'state'}).then(function(d){
+      tombol.disabled = false;
+      if (!d.ok) { pesan(d.error || 'Gagal memuat data komisi.', false); return; }
+      state = d; backendKomisiAda = !!d.komisi; render();
+      var semuaKomisi = [];
+      d.peserta.forEach(function(p){ if (p.komisi && semuaKomisi.indexOf(p.komisi) < 0) semuaKomisi.push(p.komisi); });
+      semuaKomisi.sort();
+      if (!semuaKomisi.length) { pesan('Data komisi belum tersedia. Isi kolom J sheet Peserta terlebih dahulu.', false); return; }
+      var kelompok = dipilih ? [dipilih] : semuaKomisi.slice();
+      if (!dipilih && d.peserta.some(function(p){ return !p.komisi; })) kelompok.push('');
+      var bagian = kelompok.map(function(namaKomisi, idx){
+        var anggota = d.peserta.filter(function(p){ return (p.komisi || '') === namaKomisi; });
+        var hadir = anggota.filter(function(p){ return p.komisi_hadir && p.status_komisi !== 'Diwakilkan'; }).length;
+        var diwakilkan = anggota.filter(function(p){ return p.status_komisi === 'Diwakilkan'; }).length;
+        var belum = anggota.filter(function(p){ return !p.komisi_hadir; }).length;
+        var baris = anggota.map(function(p, i){
+          var status = !p.komisi_hadir ? 'Belum' : (p.status_komisi === 'Diwakilkan' ? 'Diwakilkan' : 'Hadir');
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.nama) + '</td><td>' + esc(p.jabatan) + '</td><td>' +
+            esc(p.unit) + '</td><td>' + esc(status) + '</td><td>' + esc(p.waktu_komisi || '-') + '</td><td>' +
+            esc(p.status_komisi === 'Diwakilkan' ? (p.pewakil_komisi || '-') : '-') + '</td></tr>';
+        }).join('');
+        return '<section class="laporan-komisi' + (idx === 0 ? ' pertama' : '') + '">' +
+          '<h3>' + esc(namaKomisi || 'Belum Masuk Komisi') + '</h3>' +
+          '<p class="ringkasan">Hadir: <b>' + hadir + '</b> &nbsp;·&nbsp; Diwakilkan: <b>' + diwakilkan +
+            '</b> &nbsp;·&nbsp; Belum Absensi: <b>' + belum + '</b> &nbsp;·&nbsp; Total: <b>' + anggota.length + '</b></p>' +
+          '<table><thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Unit</th><th>Status</th><th>Waktu</th><th>Pewakil</th></tr></thead>' +
+          '<tbody>' + baris + '</tbody></table></section>';
+      }).join('');
+      $('laporanCetak').innerHTML =
+        '<h1>MUKERWIL I — ICMI Orwil Aceh</h1>' +
+        '<h2>Laporan Kehadiran Per Komisi' + (dipilih ? ' — ' + esc(dipilih) : '') + ' — ' + esc(formatTanggalWIB(d.tanggal)) + '</h2>' +
+        bagian;
+      document.body.className = '';
+      window.print();
+    }).catch(function(e){
+      tombol.disabled = false;
+      pesan('Gagal memuat data komisi: ' + e.message, false);
+    });
   };
   $('btnTampilLogin').onclick = function(){
     var panel = $('loginAdmin'), tampil = panel.className.indexOf('sembunyi') >= 0;
