@@ -483,9 +483,28 @@
     var q = Object.keys(params).map(function(k){ return k + '=' + encodeURIComponent(params[k]); }).join('&');
     return fetch(API + '?' + q).then(function(r){ return r.json(); });
   }
-  function apiPost(body){
+  function apiPost(body, percobaan){
+    percobaan = percobaan || 0;
     return fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) })
-      .then(function(r){ return r.json(); });
+      .then(function(r){ return r.text(); })
+      .then(function(teks){
+        var d;
+        try { d = JSON.parse(teks); }
+        catch (e) { throw new Error('Respons server tidak terbaca, silakan coba lagi.'); }
+        // Server sibuk (lock absensi): ulangi sekali setelah jeda singkat.
+        if (d && d.sibuk && percobaan < 1)
+          return new Promise(function(res){ setTimeout(res, 3000); })
+            .then(function(){ return apiPost(body, percobaan + 1); });
+        return d;
+      })
+      .catch(function(e){
+        // Gagal jaringan sesaat (termasuk "Failed to fetch"): ulangi sekali.
+        // Aksi tambah pengumuman aman diulang, backend menolak dobel persis sama.
+        if (percobaan < 1 && body && body.action === 'pengumuman_tambah')
+          return new Promise(function(res){ setTimeout(res, 3000); })
+            .then(function(){ return apiPost(body, percobaan + 1); });
+        throw e;
+      });
   }
   function muat(){
     if (!siap()) return;
@@ -1684,8 +1703,11 @@
                 absensi_aktif:$('abAktif').checked });
   };
   $('btnPgTambah').onclick = function(){
+    if (!$('pgJudul').value.trim() || !$('pgIsi').value.trim()) {
+      pesan('Judul dan isi pengumuman wajib diisi.', false); return;
+    }
     aksiAdmin({action:'pengumuman_tambah', judul:$('pgJudul').value, isi:$('pgIsi').value})
-      .then(function(){ $('pgJudul').value = ''; $('pgIsi').value = ''; });
+      .then(function(d){ if (d && d.ok) { $('pgJudul').value = ''; $('pgIsi').value = ''; } });
   };
   $('btnBhUpload').onclick = function(){
     if (!token) return;

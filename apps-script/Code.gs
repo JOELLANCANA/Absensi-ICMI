@@ -362,11 +362,24 @@ function doGet(e) {
 function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) {}
-  // Lock hanya untuk aksi tulis cepat (absen anti-dobel, admin).
-  // Upload file ke Drive lambat: tanpa lock agar tidak memblokir absensi.
-  var perluLock = ['uploadBahan','uploadTemplateSertifikat'].indexOf(body.action) < 0;
+  // Lock hanya untuk aksi yang butuh anti-dobel/urut (absen, konfirmasi,
+  // absen komisi, batal/reset kehadiran). Aksi admin lain (pengumuman,
+  // bahan, pengaturan) dan upload Drive tanpa lock agar tidak ikut
+  // gagal saat lock absensi sedang sibuk.
+  var perluLock = ['absen','konfirmasi','absenKomisi','batalkan','reset_hari',
+                   'konfirmasi_batalkan','konfirmasi_reset','komisi_batalkan','komisi_reset_hari']
+                  .indexOf(body.action) >= 0;
   var lock = LockService.getScriptLock();
-  if (perluLock) lock.waitLock(20000);
+  var lockDidapat = false;
+  if (perluLock) {
+    // tryLock di dalam penanganan error: timeout harus kembali sebagai
+    // JSON rapi, bukan halaman error HTML tanpa CORS (browser lalu
+    // melaporkannya sebagai "Failed to fetch").
+    try { lockDidapat = lock.tryLock(30000); } catch (eLock) { lockDidapat = false; }
+    if (!lockDidapat)
+      return json_({ ok:false, sibuk:true,
+        error:'Server sedang sibuk, silakan coba lagi beberapa detik.' });
+  }
   try {
     var a = body.action;
     if (a === 'absen') {
@@ -446,7 +459,14 @@ function doPost(e) {
       return json_({ ok:true });
     }
     if (a === 'pengumuman_tambah') {
-      cacheHapus_(); sheet_('Pengumuman').appendRow([Date.now(), String(body.judul||''), String(body.isi||''), hariIni_()]);
+      var judulPg = String(body.judul||'').trim(), isiPg = String(body.isi||'').trim();
+      if (!judulPg || !isiPg) return json_({ ok:false, error:'Judul dan isi pengumuman wajib diisi.' });
+      // Anti-dobel bila frontend mengulang kiriman yang sama (mis. respons
+      // pertama hilang di jaringan): judul+isi persis sama dianggap sudah masuk.
+      var sudahAda = daftarPengumuman_().some(function(p){
+        return String(p.judul).trim() === judulPg && String(p.isi).trim() === isiPg; });
+      if (sudahAda) return json_({ ok:true, sudah_ada:true });
+      cacheHapus_(); sheet_('Pengumuman').appendRow([Date.now(), judulPg, isiPg, hariIni_()]);
       return json_({ ok:true });
     }
     if (a === 'pengumuman_ubah') { cacheHapus_();
@@ -500,7 +520,7 @@ function doPost(e) {
     }
     return json_({ ok:false, error:'Aksi tidak dikenal' });
   } catch (err) { return json_({ ok:false, error:String(err) }); }
-  finally { if (perluLock) lock.releaseLock(); }
+  finally { if (lockDidapat) { try { lock.releaseLock(); } catch (eRel) {} } }
 }
 
 // ---- Kartu Peserta (tanda bukti kehadiran) ----
