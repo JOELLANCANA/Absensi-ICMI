@@ -398,6 +398,7 @@
   var versiTerakhir = '', pollingJalan = false, pollingTimer = null, pollingGagal = 0;
   var absenBerjalan = {}; // id -> true, cegah klik dobel + lindungi optimistis dari polling
   var konfirmasiBerjalan = {}, tabKonfirmasi = 'sudah', backendKonfirmasiAda = false;
+  var daftarKonfirmasiPenuh = false; // false = hanya 5 konfirmasi terbaru
   var kartuTerpilih = null; // data kartu peserta yang baru absensi (panel pratinjau)
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
   var $ = function(id){ return document.getElementById(id); };
@@ -850,6 +851,23 @@
       return (tabKonfirmasi === 'sudah' ? p.konfirmasi : !p.konfirmasi) &&
         (!q || p.nama.toLowerCase().indexOf(q) >= 0);
     });
+    var tombolSelengkapnya = '';
+    if (tabKonfirmasi === 'sudah') {
+      // Terbaru di atas: urut tanggal + waktu konfirmasi menurun.
+      var kunciWaktu = function(p){
+        var w = String(p.waktu_konfirmasi || '');
+        var m = w.match(/(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/);
+        var jam = m ? ('0' + m[1]).slice(-2) + ':' + m[2] + ':' + (m[3] || '00') : '00:00:00';
+        return String(p.tanggal_konfirmasi || '') + 'T' + jam;
+      };
+      daftar.sort(function(a, b){ return kunciWaktu(b) < kunciWaktu(a) ? -1 : (kunciWaktu(b) > kunciWaktu(a) ? 1 : 0); });
+      if (!q && daftar.length > 5) {
+        tombolSelengkapnya = daftarKonfirmasiPenuh
+          ? '<button type="button" id="btnKonfirmasiSedikit" style="width:100%;margin-top:10px">Tampilkan Lebih Sedikit</button>'
+          : '<button type="button" id="btnKonfirmasiSelengkapnya" style="width:100%;margin-top:10px">Lihat Selengkapnya (' + daftar.length + ')</button>';
+        if (!daftarKonfirmasiPenuh) daftar = daftar.slice(0, 5);
+      }
+    }
     $('panelDaftarKonfirmasi').innerHTML = daftar.length
       ? '<ul class="daftar">' + daftar.map(function(p){
           var kanan = p.konfirmasi
@@ -858,8 +876,12 @@
           if (token && p.konfirmasi)
             kanan += '<div class="aksi-baris" style="margin-top:6px"><button class="kecil merah" data-batal-konfirmasi="' + p.id + '">Batalkan Konfirmasi</button></div>';
           return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
-        }).join('') + '</ul>'
+        }).join('') + '</ul>' + tombolSelengkapnya
       : '<p style="color:var(--redup)">' + (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    var btnPenuh = $('btnKonfirmasiSelengkapnya');
+    if (btnPenuh) btnPenuh.onclick = function(){ daftarKonfirmasiPenuh = true; renderDaftarKonfirmasi(); };
+    var btnSedikit = $('btnKonfirmasiSedikit');
+    if (btnSedikit) btnSedikit.onclick = function(){ daftarKonfirmasiPenuh = false; renderDaftarKonfirmasi(); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-batal-konfirmasi]'), function(b){
       b.onclick = function(){
         if (!confirm('Batalkan konfirmasi kehadiran peserta ini?')) return;
@@ -1273,7 +1295,7 @@
   $('konfCari').oninput = renderCariKonfirmasi;
   $('konfUnit').onchange = renderCariKonfirmasi;
   $('konfDaftarCari').oninput = renderDaftarKonfirmasi;
-  $('tabKonfSudah').onclick = function(){ tabKonfirmasi = 'sudah'; renderDaftarKonfirmasi(); };
+  $('tabKonfSudah').onclick = function(){ tabKonfirmasi = 'sudah'; daftarKonfirmasiPenuh = false; renderDaftarKonfirmasi(); };
   $('tabKonfBelum').onclick = function(){ tabKonfirmasi = 'belum'; renderDaftarKonfirmasi(); };
   $('btnResetKonfirmasi').onclick = function(){
     if (!confirm('Reset SEMUA konfirmasi kehadiran? Daftar sudah konfirmasi akan dikosongkan.')) return;
