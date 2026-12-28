@@ -6,4 +6,4 @@
 // Token admin TIDAK ditaruh di sini; token disimpan di
 // Script Properties Apps Script (ADMIN_TOKEN).
 // ============================================================
-window.APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby8CUeay9CmMpXDO82FVKgsUN3yYef7iJIveMyxmcaPUcB5wjqGdlXOFjFn9zia6rItBw/exec"; // contoh: https://script.google.com/macros/s/AKfyc.../exec
+window.APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzDuV2RHE-4zgWp6-y7Snt44fUj5q1ml5teYQjO8DshASH-mZ1SLR6PcnF4Rmwd3vo8Qw/exec"; // contoh: https://script.google.com/macros/s/AKfyc.../exec
