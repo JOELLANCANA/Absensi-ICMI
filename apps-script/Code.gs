@@ -71,12 +71,12 @@ function cacheAmbil_(kunci) {
   try { var v = CacheService.getScriptCache().get(kunci); return v ? JSON.parse(v) : null; }
   catch (e) { return null; }
 }
-function cacheSimpan_(kunci, nilai) {
-  try { CacheService.getScriptCache().put(kunci, JSON.stringify(nilai), CACHE_TTL); } catch (e) {}
+function cacheSimpan_(kunci, nilai, ttl) {
+  try { CacheService.getScriptCache().put(kunci, JSON.stringify(nilai), ttl || CACHE_TTL); } catch (e) {}
 }
 function cacheHapus_() {
   try { CacheService.getScriptCache().removeAll(
-    ['peserta','pengaturanAbsensi','pengaturanSertifikat','pengumuman','bahan']); } catch (e) {}
+    ['peserta','komisiJ','pengaturanAbsensi','pengaturanSertifikat','pengumuman','bahan']); } catch (e) {}
 }
 function cekAdmin_(token) {
   var t = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
@@ -126,14 +126,33 @@ function setup() {
   return 'Setup selesai: ' + PESERTA_AWAL.length + ' peserta dimuat.';
 }
 
+// Komisi dibaca LIVE dari kolom J sheet Peserta (bukan hardcode):
+// peta id->komisi di-cache hanya 30 detik, jadi perubahan komisi
+// peserta di sheet langsung tercermin maksimal 30 detik kemudian,
+// tanpa menunggu cache peserta 5 menit.
+function petaKomisiJ_() {
+  var c = cacheAmbil_('komisiJ');
+  if (c) return c;
+  var peta = {};
+  rows_(sheet_('Peserta')).forEach(function(r){
+    peta[Number(r[0])] = String(r[9] || '').trim(); // kolom J
+  });
+  cacheSimpan_('komisiJ', peta, 30);
+  return peta;
+}
 function daftarPeserta_() {
   var c = cacheAmbil_('peserta');
-  if (c) return c;
-  var daftar = rows_(sheet_('Peserta')).map(function(r){
-    return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]),
-             komisi:String(r[9] || '').trim() }; // kolom J sheet Peserta
-  });
-  cacheSimpan_('peserta', daftar);
+  var daftar;
+  if (c) daftar = c;
+  else {
+    daftar = rows_(sheet_('Peserta')).map(function(r){
+      return { id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]), unit:String(r[3]),
+               komisi:String(r[9] || '').trim() }; // kolom J sheet Peserta
+    });
+    cacheSimpan_('peserta', daftar);
+  }
+  var peta = petaKomisiJ_();
+  daftar.forEach(function(p){ p.komisi = peta[p.id] || ''; });
   return daftar;
 }
 function daftarPengumuman_() {
