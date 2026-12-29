@@ -1998,8 +1998,12 @@
       kanvas.style.display = 'block';
       sertifikatTerpilih = p;
       $('barUnduhSertifikat').className = '';
-      $('barUnduhSertifikat').scrollIntoView({behavior:'smooth',block:'start'});
       pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat, unduhan dimulai. Bila tidak terunduh otomatis, ketuk tombol UNDUH SERTIFIKAT di atas pratinjau.' + peringatan, true);
+      // Gulir ke tombol unduh di atas pratinjau (setelah pesan, yang menggulir ke atas).
+      var barUnduh = $('barUnduhSertifikat');
+      setTimeout(function(){
+        window.scrollTo(0, barUnduh.getBoundingClientRect().top + window.pageYOffset - 8);
+      }, 350);
       // Langsung unduh PNG begitu generate selesai; tombol Unduh tetap ada
       // untuk unduh ulang / bila browser HP menahan unduhan otomatis.
       unduhSertifikat();
