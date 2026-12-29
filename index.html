@@ -1993,19 +1993,25 @@
       $('btnUnduhSertifikat').className = '';
       $('btnPrintSertifikat').className = 'abu';
       kanvas.scrollIntoView({behavior:'smooth'});
-      pesan('Sertifikat A4 landscape ' + p.nama + ' siap diunduh.' + peringatan, true);
+      pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat, unduhan dimulai. Bila tidak terunduh otomatis, ketuk tombol Unduh Sertifikat.' + peringatan, true);
+      // Langsung unduh PNG begitu generate selesai; tombol Unduh tetap ada
+      // untuk unduh ulang / bila browser HP menahan unduhan otomatis.
+      unduhSertifikat();
     };
     img.src = kandidat[0];
   }
   $('sertCari').oninput = renderCariSertifikat;
   $('sertUnit').onchange = renderCariSertifikat;
-  $('btnUnduhSertifikat').onclick = function(){
+  function unduhSertifikat(){
     if (!sertifikatTerpilih) return;
     var a = document.createElement('a');
     a.href = $('kanvasSertifikat').toDataURL('image/png');
     a.download = 'sertifikat-' + sertifikatTerpilih.nama.replace(/[^\w]+/g, '-') + '.png';
+    document.body.appendChild(a);
     a.click();
-  };
+    a.remove();
+  }
+  $('btnUnduhSertifikat').onclick = unduhSertifikat;
   $('btnPrintSertifikat').onclick = function(){
     if (!sertifikatTerpilih) return;
     $('sertifikatCetak').innerHTML = '<img src="' + $('kanvasSertifikat').toDataURL('image/png') + '">';
