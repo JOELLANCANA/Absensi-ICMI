@@ -1916,9 +1916,24 @@
     if (!j.buka) { pesan(j.pesan, false); return; }
     if (!p.hadir) { pesan('Nama ini belum absensi, tidak dapat generate sertifikat.', false); return; }
     btn.disabled = true;
+    // URL thumbnail Drive me-redirect tanpa header CORS sehingga gambar
+    // crossOrigin gagal dimuat browser; ubah ke URL langsung lh3 yang
+    // ber-CORS, dan coba kandidat lain bila satu gagal.
+    var urlTpl = String(state.sertifikat.template_url || '');
+    var idDrive = (urlTpl.match(/[?&]id=([\w-]+)/) || urlTpl.match(/\/d\/([\w-]+)/) || [])[1];
+    var kandidat = [];
+    if (idDrive) kandidat.push('https://lh3.googleusercontent.com/d/' + idDrive + '=w3508');
+    kandidat.push(urlTpl);
+    if (idDrive) kandidat.push('https://drive.google.com/thumbnail?id=' + idDrive + '&sz=w3508');
+    kandidat = kandidat.filter(function(u, i){ return u && kandidat.indexOf(u) === i; });
     var img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onerror = function(){ btn.disabled = false; pesan('Template sertifikat gagal dimuat. Hubungi admin.', false); };
+    var cobaKe = 0;
+    img.onerror = function(){
+      cobaKe++;
+      if (cobaKe < kandidat.length) { img.src = kandidat[cobaKe]; return; }
+      btn.disabled = false; pesan('Template sertifikat gagal dimuat. Hubungi admin.', false);
+    };
     img.onload = function(){
       btn.disabled = false;
       // Sertifikat selalu A4 landscape 297x210mm @300dpi = 3508x2480px,
@@ -1980,7 +1995,7 @@
       kanvas.scrollIntoView({behavior:'smooth'});
       pesan('Sertifikat A4 landscape ' + p.nama + ' siap diunduh.' + peringatan, true);
     };
-    img.src = state.sertifikat.template_url;
+    img.src = kandidat[0];
   }
   $('sertCari').oninput = renderCariSertifikat;
   $('sertUnit').onchange = renderCariSertifikat;
