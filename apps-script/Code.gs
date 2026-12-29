@@ -42,6 +42,10 @@ function keDate_(nilai) {
   return isNaN(d.getTime()) ? null : d;
 }
 function formatTanggalWIB_(nilai) {
+  if (nilai instanceof Date && nilai.getFullYear() < 1900)
+    return formatTanggalWIB_(hariIni_() + ' ' + jamDariSel_(nilai));
+  if (String(nilai || '').indexOf('1899') >= 0)
+    return formatTanggalWIB_(hariIni_() + ' ' + jamDariSel_(nilai));
   var d = keDate_(nilai);
   if (!d) return String(nilai || '');
   var ymd = Utilities.formatDate(d, TZ, 'yyyy-MM-dd').split('-');
@@ -54,6 +58,16 @@ function formatTanggalWIB_(nilai) {
   return teks;
 }
 
+
+// Sel waktu di Sheets terbaca sebagai Date 1899-12-30 (jam saja).
+// Kembalikan jam dindingnya "HH:mm:ss", jangan String(Date) mentah
+// ("Sat Dec 30 1899 07:38:12 GMT+0642") yang tampil ke peserta.
+function jamDariSel_(nilai) {
+  if (nilai instanceof Date) return Utilities.formatDate(nilai, TZ, 'HH:mm:ss');
+  var m = String(nilai || '').match(/(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/);
+  if (!m) return String(nilai || '');
+  return (m[1].length < 2 ? '0' : '') + m[1] + ':' + m[2] + ':' + (m[3] || '00');
+}
 function jamSekarang_() { return Utilities.formatDate(new Date(), TZ, 'HH:mm:ss'); }
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -204,7 +218,7 @@ function kehadiranTanggal_(tanggal) {
   rows_(sheet_('Kehadiran')).forEach(function(r){
     var t = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd') : String(r[1]);
     if (t === tanggal) map[Number(r[0])] = {
-      waktu: String(r[2]),
+      waktu: jamDariSel_(r[2]),
       status: normalisasiStatus_(r[3]) || 'Hadir', // data lama tanpa status = Hadir
       pewakil: String(r[4] || '')
     };
@@ -229,7 +243,7 @@ function petaKonfirmasi_() {
   var map = {};
   rows_(sheetKonfirmasi_()).forEach(function(r){
     var t = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd') : String(r[1]);
-    map[Number(r[0])] = { tanggal:t, waktu:String(r[2]) };
+    map[Number(r[0])] = { tanggal:t, waktu:jamDariSel_(r[2]) };
   });
   return map;
 }
@@ -261,7 +275,7 @@ function petaKehadiranKomisi_(tanggal) {
   rows_(sheetKehadiranKomisi_()).forEach(function(r){
     var t = r[2] instanceof Date ? Utilities.formatDate(r[2], TZ, 'yyyy-MM-dd') : String(r[2]);
     if (t === tanggal) map[Number(r[0])] = {
-      komisi:String(r[1] || ''), waktu:String(r[3]),
+      komisi:String(r[1] || ''), waktu:jamDariSel_(r[3]),
       status: normalisasiStatus_(r[4]) || 'Hadir', pewakil:String(r[5] || '')
     };
   });
@@ -543,7 +557,7 @@ function sheetKartu_() {
 function barisKartu_(r) {
   return { peserta_id:Number(r[0]), nama:String(r[1]), jabatan:String(r[2]),
     unit:String(r[3]), status:normalisasiStatus_(r[4]) || 'Hadir',
-    pewakil:String(r[5] || ''), waktu_absensi:String(r[6]),
+    pewakil:String(r[5] || ''), waktu_absensi:jamDariSel_(r[6]),
     waktu_download:formatTanggalWIB_(r[7]), jumlah_download:Number(r[8]) || 0 };
 }
 function daftarKartu_() {
@@ -567,7 +581,7 @@ function catatKartu_(body) {
         status:hadir.status, pewakil:hadir.pewakil, waktu_absensi:hadir.waktu }
     : { nama:String(v[barisAda][1]), jabatan:String(v[barisAda][2]),
         unit:String(v[barisAda][3]), status:normalisasiStatus_(v[barisAda][4]) || 'Hadir',
-        pewakil:String(v[barisAda][5] || ''), waktu_absensi:String(v[barisAda][6]) };
+        pewakil:String(v[barisAda][5] || ''), waktu_absensi:jamDariSel_(v[barisAda][6]) };
   var sekarang = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
   if (barisAda >= 0) {
     var jumlah = (Number(v[barisAda][8]) || 0) + 1;

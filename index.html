@@ -444,6 +444,8 @@
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
   var $ = function(id){ return document.getElementById(id); };
   function pesan(teks, ok){
+    teks = String(teks || '').replace(/\w{3} \w{3} \d{1,2} 1899 \d{2}:\d{2}:\d{2} GMT[+-]\d{4} \([^)]*\)/g,
+      function(m){ return formatWaktuLengkap(m); });
     var el = $('pesan'); el.textContent = teks; el.className = 'pesan ' + (ok ? 'ok' : 'err');
     window.scrollTo({top:0, behavior:'smooth'});
   }
@@ -634,6 +636,7 @@
     if (!nilai) return '';
     var teks = String(nilai).trim();
     if (/^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),/.test(teks)) return teks;
+    if (teks.indexOf('1899') >= 0) return formatWaktuLengkap(teks);
     var d = null, m = teks.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
     if (m) d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], (+(m[4] || 0)) - 7, +(m[5] || 0)));
     else { var coba = new Date(teks); if (!isNaN(coba.getTime())) d = coba; }
@@ -642,6 +645,29 @@
     var jam = pukulWIB(d);
     if (jam !== '00.00') hasil += ' pukul ' + jam + ' WIB';
     return hasil;
+  }
+
+  // Waktu record dari sheet bisa berupa jam saja yang terbaca sebagai
+  // "Sat Dec 30 1899 07:38:12 GMT+0642" (sel waktu Sheets). Ambil jam
+  // dindingnya apa adanya (07.38.12), tanggalnya dari tanggal record /
+  // tanggal acara hari ini: "29 Desember 2026 pukul 07.38.12 WIB".
+  var NAMA_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  function tanggalTampilDari(ymd){
+    var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m || +m[1] < 1900) return '';
+    return (+m[3]) + ' ' + NAMA_BULAN[+m[2] - 1] + ' ' + m[1];
+  }
+  function formatWaktuLengkap(nilai, tanggalRecord){
+    if (!nilai) return '';
+    var teks = String(nilai).trim();
+    if (/\d{1,2} [A-Za-z]+ \d{4} pukul/.test(teks) && teks.indexOf('1899') < 0) return teks;
+    var jam = teks.match(/(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/);
+    var tgl = tanggalTampilDari(tanggalRecord) || tanggalTampilDari(teks) ||
+      tanggalTampilDari(state && state.tanggal) ||
+      tanggalTampilDari(new Date(Date.now() + selisihJamServer).toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'}));
+    if (!jam) return tgl;
+    var pad = function(n){ return (String(n).length < 2 ? '0' : '') + n; };
+    return tgl + ' pukul ' + pad(jam[1]) + '.' + jam[2] + (jam[3] ? '.' + jam[3] : '') + ' WIB';
   }
   function formatCountdown(ms){
     var detik = Math.max(0, Math.ceil(ms / 1000));
@@ -737,7 +763,7 @@
     $('hasilCari').innerHTML = cocok.length ? cocok.map(function(p){
       var isi = '<div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>';
       if (p.hadir) {
-        isi += '<span style="font-weight:700">' + chipStatus(p) + ' <span style="color:var(--hijau)">' + esc(p.waktu) + '</span></span>' +
+        isi += '<span style="font-weight:700">' + chipStatus(p) + ' <span style="color:var(--hijau)">' + esc(formatWaktuLengkap(p.waktu)) + '</span></span>' +
           '<button type="button" class="kecil btn-kartu" data-kartu="' + p.id + '">🪪 Download Kartu Peserta</button>';
       } else {
         isi += '<div class="opsi-kehadiran"><p class="tanya">Catat kehadiran sebagai:</p>' +
@@ -834,7 +860,7 @@
       belum: state.peserta.length - sudah, total: state.peserta.length };
   }
   function barisPeserta(p, admin, tampilKartu){
-    var kanan = p.hadir ? chipStatus(p) + ' ' + esc(p.waktu) : '';
+    var kanan = p.hadir ? chipStatus(p) + ' ' + esc(formatWaktuLengkap(p.waktu)) : '';
     var aksi = '';
     if (tampilKartu && p.hadir)
       aksi += '<button class="kecil btn-kartu" data-kartu="' + p.id + '">🪪 Kartu Peserta</button>';
@@ -865,9 +891,7 @@
   }
   function labelWaktuKonfirmasi(p){
     if (!p.konfirmasi) return '';
-    var tgl = formatTanggalWIB(p.tanggal_konfirmasi);
-    var jam = String(p.waktu_konfirmasi || '').slice(0, 5).replace(':', '.');
-    return tgl + (jam ? ' pukul ' + jam + ' WIB' : '');
+    return formatWaktuLengkap(p.waktu_konfirmasi, p.tanggal_konfirmasi);
   }
   function renderKonfirmasi(){
     if (!state) return;
@@ -1083,7 +1107,7 @@
       if (p.komisi_hadir) {
         isi += '<span style="font-weight:700"><span class="label-status' +
           (p.status_komisi === 'Diwakilkan' ? ' diwakilkan' : '') + '">' + esc(labelStatusKomisi(p)) + '</span> ' +
-          '<span style="color:var(--hijau)">' + esc(p.waktu_komisi) + '</span></span>';
+          '<span style="color:var(--hijau)">' + esc(formatWaktuLengkap(p.waktu_komisi)) + '</span></span>';
       } else if (p.hadir) {
         isi += '<span style="font-weight:700">' + chipStatus(p) +
           ' <span style="color:var(--redup)">sudah absensi utama</span></span>';
@@ -1148,7 +1172,7 @@
       ? '<ul class="daftar">' + daftar.map(function(p){
           var kanan = p.komisi_hadir
             ? '<span class="label-status' + (p.status_komisi === 'Diwakilkan' ? ' diwakilkan' : '') + '">' +
-              esc(labelStatusKomisi(p)) + '</span> ' + esc(p.waktu_komisi)
+              esc(labelStatusKomisi(p)) + '</span> ' + esc(formatWaktuLengkap(p.waktu_komisi))
             : '<span style="color:var(--redup)">Belum absensi</span>';
           if (token && p.komisi_hadir)
             kanan += '<div class="aksi-baris" style="margin-top:6px"><button class="kecil merah" data-batal-komisi="' + p.id + '">Batalkan</button></div>';
@@ -1219,9 +1243,7 @@
              pewakil:p.pewakil || '', waktu:p.waktu || '' };
   }
   function formatWaktuAbsensi(w){
-    var m = String(w || '').replace(/\./g, ':').match(/(\d{1,2}):(\d{2})/);
-    if (!m) return String(w || '-');
-    return (m[1].length < 2 ? '0' : '') + m[1] + '.' + m[2] + ' WIB';
+    return formatWaktuLengkap(w) || '-';
   }
   function kotakBulat(ctx, x, y, w, h, r){
     ctx.beginPath();
@@ -1496,7 +1518,7 @@
       return '<div class="hasil"><div class="info"><b>' + esc(k.nama) + '</b>' +
         '<small>' + esc(k.jabatan) + ' — ' + esc(k.unit) + '</small>' +
         '<small>' + esc(status) + ' · absensi ' + esc(formatWaktuAbsensi(k.waktu_absensi)) +
-        ' · terakhir download ' + esc(k.waktu_download) +
+        ' · terakhir download ' + esc(formatWaktuLengkap(k.waktu_download)) +
         ' · jumlah download <b>' + esc(k.jumlah_download) + '</b></small></div>' +
         '<button class="kecil btn-kartu" data-kartu-admin="' + i + '">⬇ Download Ulang</button></div>';
     }).join('') : '<p style="color:var(--redup)">Tidak ada kartu tersimpan yang cocok.</p>';
@@ -1598,7 +1620,7 @@
     if (!token) return;
     var d = rekapData || state; if (!d) return;
     var csv = 'nama,jabatan,unit,status,waktu\n' + d.peserta.map(function(p){
-      return [p.nama, p.jabatan, p.unit, labelStatus(p), p.waktu].map(function(v){
+      return [p.nama, p.jabatan, p.unit, labelStatus(p), formatWaktuLengkap(p.waktu, d.tanggal)].map(function(v){
         return '"' + String(v||'').replace(/"/g,'""') + '"';
       }).join(',');
     }).join('\n');
@@ -1612,7 +1634,7 @@
     var d = rekapData || state; if (!d) return;
     var baris = d.peserta.map(function(p, i){
       return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.nama) + '</td><td>' + esc(p.jabatan) + '</td><td>' +
-        esc(p.unit) + '</td><td>' + esc(labelStatus(p)) + '</td><td>' + esc(p.waktu) + '</td></tr>';
+        esc(p.unit) + '</td><td>' + esc(labelStatus(p)) + '</td><td>' + esc(formatWaktuLengkap(p.waktu, d.tanggal)) + '</td></tr>';
     }).join('');
     var rincianPrint = rincianRingkasan(d);
     $('laporanCetak').innerHTML =
@@ -1650,7 +1672,7 @@
         var baris = anggota.map(function(p, i){
           var status = !p.komisi_hadir ? 'Belum' : (p.status_komisi === 'Diwakilkan' ? 'Diwakilkan' : 'Hadir');
           return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.nama) + '</td><td>' + esc(p.jabatan) + '</td><td>' +
-            esc(p.unit) + '</td><td>' + esc(status) + '</td><td>' + esc(p.waktu_komisi || '-') + '</td><td>' +
+            esc(p.unit) + '</td><td>' + esc(status) + '</td><td>' + esc(formatWaktuLengkap(p.waktu_komisi, d.tanggal) || '-') + '</td><td>' +
             esc(p.status_komisi === 'Diwakilkan' ? (p.pewakil_komisi || '-') : '-') + '</td></tr>';
         }).join('');
         return '<section class="laporan-komisi' + (idx === 0 ? ' pertama' : '') + '">' +
