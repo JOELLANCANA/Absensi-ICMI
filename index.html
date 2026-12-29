@@ -72,6 +72,19 @@
   ul.daftar li>div{min-width:0;overflow-wrap:break-word}
   ul.daftar li>div:first-child{flex:1 1 180px}
   ul.daftar small{color:var(--redup);display:block;margin-top:2px}
+  /* Daftar Sudah Absensi bergerak naik perlahan (marquee vertikal loop).
+     Berhenti saat hover, disentuh (kelas .berhenti dari JS), atau fokus di dalam;
+     pencarian aktif dirender statis tanpa marquee. */
+  .petunjuk-marquee{color:var(--redup);font-size:.85rem;margin:0 0 8px}
+  .marquee-kehadiran{position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(180deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+  .jalur-marquee-kehadiran{animation-name:marqueeKehadiranNaik;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+  .marquee-kehadiran:hover .jalur-marquee-kehadiran,.marquee-kehadiran:focus-within .jalur-marquee-kehadiran,.marquee-kehadiran.berhenti .jalur-marquee-kehadiran{animation-play-state:paused}
+  @keyframes marqueeKehadiranNaik{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+  @media (prefers-reduced-motion:reduce){
+    .marquee-kehadiran{height:auto!important;max-height:430px;overflow-y:auto;-webkit-mask-image:none;mask-image:none}
+    .jalur-marquee-kehadiran{animation:none}
+    .salinan-marquee{display:none}
+  }
   .pengumuman{border-left:5px solid var(--emas);background:#fbf7e8;border-radius:10px;padding:12px 14px;margin-bottom:10px;overflow-wrap:break-word}
   .pengumuman b{display:block;margin-bottom:2px}
   .sembunyi{display:none!important}
@@ -444,6 +457,8 @@
   var konfirmasiBerjalan = {}, tabKonfirmasi = 'sudah', backendKonfirmasiAda = false;
   var daftarKonfirmasiPenuh = false; // false = hanya 5 konfirmasi terbaru
   var daftarKehadiranPenuh = false; // false = hanya 5 kehadiran terbaru
+  var timerBerhentiMarquee = null; // jeda marquee kehadiran setelah disentuh
+  var faseMarqueeMulai = Date.now(); // marquee mulai dari atas (terbaru) tiap halaman dibuka
   var komisiBerjalan = {}, tabKomisiDaftar = 'sudah', backendKomisiAda = false;
   var kartuTerpilih = null; // data kartu peserta yang baru absensi (panel pratinjau)
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
@@ -873,6 +888,21 @@
     if (aksi) kanan += '<div class="aksi-baris" style="margin-top:6px">' + aksi + '</div>';
     return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
   }
+  // Marquee kehadiran berhenti saat disentuh/diklik, jalan lagi setelah
+  // 4 detik tanpa sentuhan (hover & fokus ditangani CSS), supaya tombol
+  // Kartu Peserta tetap nyaman ditekan.
+  function pasangJedaMarqueeKehadiran(){
+    var wadah = document.querySelector('.marquee-kehadiran');
+    if (!wadah) return;
+    var berhentiSementara = function(){
+      wadah.classList.add('berhenti');
+      if (timerBerhentiMarquee) clearTimeout(timerBerhentiMarquee);
+      timerBerhentiMarquee = setTimeout(function(){ wadah.classList.remove('berhenti'); }, 4000);
+    };
+    wadah.addEventListener('pointerdown', berhentiSementara);
+    wadah.addEventListener('touchstart', berhentiSementara, {passive:true});
+    wadah.addEventListener('wheel', berhentiSementara, {passive:true});
+  }
   function renderDaftar(){
     if (!state) return;
     var q = $('daftarCari') ? $('daftarCari').value.trim().toLowerCase() : '';
@@ -895,9 +925,33 @@
         if (!daftarKehadiranPenuh) daftar = daftar.slice(0, 5);
       }
     }
-    $('panelDaftar').innerHTML = daftar.length
-      ? '<ul class="daftar">' + daftar.map(function(p){ return barisPeserta(p, !!token, tabAktif === 'sudah'); }).join('') + '</ul>' + tombolSelengkapnya
-      : '<p style="color:var(--redup)">' + (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    if (!daftar.length) {
+      $('panelDaftar').innerHTML = '<p style="color:var(--redup)">' +
+        (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    } else if (tabAktif === 'sudah' && !q && daftar.length > 2) {
+      // Marquee vertikal: daftar bergerak naik perlahan terus-menerus (loop
+      // mulus, isi digandakan). Pencarian aktif dirender statis di bawah.
+      // Kecepatan ~4 detik per nama (nyaman dibaca); jeda negatif menjaga
+      // fase animasi agar render ulang polling tidak melompat ke awal.
+      var baris = daftar.map(function(p){ return barisPeserta(p, !!token, true); }).join('');
+      var barisSalinan = baris.replace(/data-kartu=/g, 'tabindex="-1" data-kartu=')
+        .replace(/data-batal=/g, 'tabindex="-1" data-batal=');
+      var durasi = Math.max(24, daftar.length * 4);
+      var jeda = -(((Date.now() - faseMarqueeMulai) / 1000) % durasi);
+      var tinggi = Math.min(430, Math.max(220, daftar.length * 112));
+      $('panelDaftar').innerHTML =
+        '<p class="petunjuk-marquee">↕ Daftar bergerak naik perlahan. Sentuh atau arahkan kursor untuk berhenti.</p>' +
+        '<div class="marquee-kehadiran" style="height:' + tinggi + 'px" aria-label="Daftar sudah absensi bergerak naik, sentuh untuk berhenti">' +
+        '<div class="jalur-marquee-kehadiran" style="animation-duration:' + durasi + 's;animation-delay:' + jeda + 's">' +
+        '<ul class="daftar">' + baris + '</ul>' +
+        '<ul class="daftar salinan-marquee" aria-hidden="true">' + barisSalinan + '</ul>' +
+        '</div></div>' + tombolSelengkapnya;
+      pasangJedaMarqueeKehadiran();
+    } else {
+      $('panelDaftar').innerHTML = '<ul class="daftar">' +
+        daftar.map(function(p){ return barisPeserta(p, !!token, tabAktif === 'sudah'); }).join('') +
+        '</ul>' + tombolSelengkapnya;
+    }
     var btnPenuh = $('btnKehadiranSelengkapnya');
     if (btnPenuh) btnPenuh.onclick = function(){ daftarKehadiranPenuh = true; renderDaftar(); };
     var btnSedikit = $('btnKehadiranSedikit');
