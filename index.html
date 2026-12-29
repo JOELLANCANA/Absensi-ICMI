@@ -1941,15 +1941,17 @@
       // Yang tergenerate di atas template HANYA nama lengkap + jabatan
       // sesuai data absensi (tanpa unit/status lain).
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
-      var ukuran = Math.round(W * 0.045);
+      // Posisi mengikuti area placeholder nama pada template MUKERWIL I:
+      // nama putih di 62,3% tinggi halaman, jabatan putih tepat di bawahnya.
+      var ukuran = Math.round(W * 0.036);
       ctx.font = 'bold ' + ukuran + 'px Georgia, "Times New Roman", serif';
       while (ctx.measureText(p.nama).width > W * 0.82 && ukuran > 40) {
         ukuran -= 2; ctx.font = 'bold ' + ukuran + 'px Georgia, "Times New Roman", serif';
       }
-      ctx.fillText(p.nama, W / 2, H * 0.52);
+      ctx.fillText(p.nama, W / 2, H * 0.623);
       var jabatan = String(p.jabatan || '').trim();
       if (jabatan) {
-        var ukuranJabatan = Math.round(W * 0.02);
+        var ukuranJabatan = Math.round(W * 0.016);
         ctx.font = ukuranJabatan + 'px Georgia, "Times New Roman", serif';
         while (ctx.measureText(jabatan).width > W * 0.82 && ukuranJabatan > 36) {
           ukuranJabatan -= 2; ctx.font = ukuranJabatan + 'px Georgia, "Times New Roman", serif';
@@ -1966,7 +1968,7 @@
           if (kini) baris.push(kini);
           baris = baris.slice(0, 3);
         }
-        var yJabatan = H * 0.52 + ukuran * 0.85;
+        var yJabatan = H * 0.660;
         baris.forEach(function(b, i){
           ctx.fillText(b, W / 2, yJabatan + i * ukuranJabatan * 1.3);
         });
