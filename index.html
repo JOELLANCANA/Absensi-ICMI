@@ -97,6 +97,10 @@
   #hasilRekap,#panelDaftar{overflow-x:auto;-webkit-overflow-scrolling:touch}
   #laporanCetak{display:none}
   #kanvasSertifikat{width:100%;max-width:100%;height:auto;border:1px solid var(--garis);border-radius:12px;margin-top:14px;display:none;background:#fff}
+  #barUnduhSertifikat{position:sticky;top:8px;z-index:20;background:rgba(255,253,244,.97);border:3px solid var(--emas);border-radius:16px;padding:12px;margin-top:16px;box-shadow:0 8px 24px rgba(4,61,42,.25)}
+  #barUnduhSertifikat .judul-unduh{font-weight:900;color:var(--hijau-pekat);font-size:1.05rem;margin:0 0 4px;text-align:center}
+  #btnUnduhSertifikat{min-height:64px;font-size:1.15rem;font-weight:900;background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;border:2px solid #8a6d00;box-shadow:0 4px 14px rgba(201,162,39,.45)}
+  #btnPrintSertifikat{min-height:50px}
   #sertifikatCetak{display:none}
   .status-realtime{text-align:center;font-size:12px;color:var(--redup);margin:2px 0 10px}
   .status-realtime.terhubung{color:var(--hijau)}
@@ -362,9 +366,12 @@
     <label for="sertUnit">Unit</label>
     <select id="sertUnit"><option value="">Semua unit</option></select>
     <div id="hasilSertifikat"></div>
+    <div id="barUnduhSertifikat" class="sembunyi">
+      <p class="judul-unduh">✅ Sertifikat Anda sudah jadi</p>
+      <button type="button" id="btnUnduhSertifikat">⬇ UNDUH SERTIFIKAT (PNG)</button>
+      <button type="button" id="btnPrintSertifikat" class="abu">🖨 Print Sertifikat A4 Landscape</button>
+    </div>
     <canvas id="kanvasSertifikat"></canvas>
-    <button type="button" id="btnUnduhSertifikat" class="sembunyi">⬇ Unduh Sertifikat A4 Landscape (PNG)</button>
-    <button type="button" id="btnPrintSertifikat" class="abu sembunyi">🖨 Print Sertifikat A4 Landscape</button>
   </section>
 
   <section class="kartu panel-tab sembunyi" id="kartuPengumuman" data-panel="pengumuman">
@@ -1990,10 +1997,9 @@
       }
       kanvas.style.display = 'block';
       sertifikatTerpilih = p;
-      $('btnUnduhSertifikat').className = '';
-      $('btnPrintSertifikat').className = 'abu';
-      kanvas.scrollIntoView({behavior:'smooth'});
-      pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat, unduhan dimulai. Bila tidak terunduh otomatis, ketuk tombol Unduh Sertifikat.' + peringatan, true);
+      $('barUnduhSertifikat').className = '';
+      $('barUnduhSertifikat').scrollIntoView({behavior:'smooth',block:'start'});
+      pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat, unduhan dimulai. Bila tidak terunduh otomatis, ketuk tombol UNDUH SERTIFIKAT di atas pratinjau.' + peringatan, true);
       // Langsung unduh PNG begitu generate selesai; tombol Unduh tetap ada
       // untuk unduh ulang / bila browser HP menahan unduhan otomatis.
       unduhSertifikat();
