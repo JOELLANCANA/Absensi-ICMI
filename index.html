@@ -85,6 +85,8 @@
     .jalur-marquee-kehadiran{animation:none}
     .salinan-marquee{display:none}
   }
+  /* Mode selengkapnya: SELURUH yang sudah absen, statis, bisa digulir. */
+  .daftar-penuh{max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--garis);border-radius:12px;padding:0 10px}
   .pengumuman{border-left:5px solid var(--emas);background:#fbf7e8;border-radius:10px;padding:12px 14px;margin-bottom:10px;overflow-wrap:break-word}
   .pengumuman b{display:block;margin-bottom:2px}
   .sembunyi{display:none!important}
@@ -928,13 +930,26 @@
       if (!q && daftar.length > 5) {
         tombolSelengkapnya = daftarKehadiranPenuh
           ? '<button type="button" id="btnKehadiranSedikit" style="width:100%;margin-top:10px">Tampilkan Lebih Sedikit</button>'
-          : '<button type="button" id="btnKehadiranSelengkapnya" style="width:100%;margin-top:10px">Lihat Selengkapnya (' + daftar.length + ')</button>';
+          : '<button type="button" id="btnKehadiranSelengkapnya" style="width:100%;margin-top:10px">Tampilkan Lebih Banyak — Lihat Selengkapnya (' + daftar.length + ')</button>';
         if (!daftarKehadiranPenuh) daftar = daftar.slice(0, 5);
       }
     }
     if (!daftar.length) {
       $('panelDaftar').innerHTML = '<p style="color:var(--redup)">' +
         (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    } else if (tabAktif === 'sudah' && !q && daftarKehadiranPenuh) {
+      // Selengkapnya: tampilkan KESELURUHAN yang sudah absen (semua nama,
+      // bukan 5/marquee), statis dan bisa digulir; posisi gulir dijaga
+      // saat polling me-render ulang.
+      var wadahLama = $('wadahDaftarPenuh');
+      var posisiGulir = wadahLama ? wadahLama.scrollTop : 0;
+      $('panelDaftar').innerHTML =
+        '<p class="petunjuk-marquee">Menampilkan semua ' + daftar.length + ' peserta yang sudah absen. Gulir untuk melihat keseluruhan.</p>' +
+        '<div class="daftar-penuh" id="wadahDaftarPenuh"><ul class="daftar">' +
+        daftar.map(function(p){ return barisPeserta(p, !!token, true); }).join('') +
+        '</ul></div>' + tombolSelengkapnya;
+      var wadahBaru = $('wadahDaftarPenuh');
+      if (wadahBaru && posisiGulir) wadahBaru.scrollTop = posisiGulir;
     } else if (tabAktif === 'sudah' && !q && daftar.length > 2) {
       // Marquee vertikal: daftar bergerak naik perlahan terus-menerus (loop
       // mulus, isi digandakan). Pencarian aktif dirender statis di bawah.
