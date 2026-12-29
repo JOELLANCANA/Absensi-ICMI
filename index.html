@@ -247,6 +247,10 @@
       <button id="tabBelum" type="button">Belum Absensi</button>
       <button id="tabRekap" type="button" class="sembunyi">Rekap (Admin)</button>
     </div>
+    <div id="wadahDaftarCari">
+      <label for="daftarCari">Cari nama pada daftar</label>
+      <input type="search" id="daftarCari" placeholder="Ketik nama…" autocomplete="off">
+    </div>
     <div id="panelDaftar"></div>
     <div id="panelRekap" class="sembunyi">
       <label for="tanggalRekap">Tanggal rekap</label>
@@ -439,6 +443,7 @@
   var absenBerjalan = {}; // id -> true, cegah klik dobel + lindungi optimistis dari polling
   var konfirmasiBerjalan = {}, tabKonfirmasi = 'sudah', backendKonfirmasiAda = false;
   var daftarKonfirmasiPenuh = false; // false = hanya 5 konfirmasi terbaru
+  var daftarKehadiranPenuh = false; // false = hanya 5 kehadiran terbaru
   var komisiBerjalan = {}, tabKomisiDaftar = 'sudah', backendKomisiAda = false;
   var kartuTerpilih = null; // data kartu peserta yang baru absensi (panel pratinjau)
   var kartuTersimpan = null; // daftar kartu tersimpan (admin), null = belum dimuat
@@ -870,10 +875,33 @@
   }
   function renderDaftar(){
     if (!state) return;
-    var daftar = state.peserta.filter(function(p){ return tabAktif === 'sudah' ? p.hadir : !p.hadir; });
+    var q = $('daftarCari') ? $('daftarCari').value.trim().toLowerCase() : '';
+    var daftar = state.peserta.filter(function(p){
+      return (tabAktif === 'sudah' ? p.hadir : !p.hadir) &&
+        (!q || p.nama.toLowerCase().indexOf(q) >= 0);
+    });
+    var tombolSelengkapnya = '';
+    if (tabAktif === 'sudah') {
+      // Terbaru di atas: urut jam absensi menurun (tanggalnya hari ini).
+      var kunciWaktu = function(p){
+        var m = String(p.waktu || '').match(/(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/);
+        return m ? ('0' + m[1]).slice(-2) + ':' + m[2] + ':' + (m[3] || '00') : '00:00:00';
+      };
+      daftar.sort(function(a, b){ return kunciWaktu(b) < kunciWaktu(a) ? -1 : (kunciWaktu(b) > kunciWaktu(a) ? 1 : 0); });
+      if (!q && daftar.length > 5) {
+        tombolSelengkapnya = daftarKehadiranPenuh
+          ? '<button type="button" id="btnKehadiranSedikit" style="width:100%;margin-top:10px">Tampilkan Lebih Sedikit</button>'
+          : '<button type="button" id="btnKehadiranSelengkapnya" style="width:100%;margin-top:10px">Lihat Selengkapnya (' + daftar.length + ')</button>';
+        if (!daftarKehadiranPenuh) daftar = daftar.slice(0, 5);
+      }
+    }
     $('panelDaftar').innerHTML = daftar.length
-      ? '<ul class="daftar">' + daftar.map(function(p){ return barisPeserta(p, !!token, tabAktif === 'sudah'); }).join('') + '</ul>'
-      : '<p style="color:var(--redup)">Kosong.</p>';
+      ? '<ul class="daftar">' + daftar.map(function(p){ return barisPeserta(p, !!token, tabAktif === 'sudah'); }).join('') + '</ul>' + tombolSelengkapnya
+      : '<p style="color:var(--redup)">' + (q ? 'Nama tidak ditemukan pada daftar ini.' : 'Kosong.') + '</p>';
+    var btnPenuh = $('btnKehadiranSelengkapnya');
+    if (btnPenuh) btnPenuh.onclick = function(){ daftarKehadiranPenuh = true; renderDaftar(); };
+    var btnSedikit = $('btnKehadiranSedikit');
+    if (btnSedikit) btnSedikit.onclick = function(){ daftarKehadiranPenuh = false; renderDaftar(); };
     pasangTombolKartu();
     Array.prototype.forEach.call(document.querySelectorAll('[data-batal]'), function(b){
       b.onclick = function(){
@@ -1582,10 +1610,12 @@
     $('tabBelum').className = t === 'belum' ? 'aktif' : '';
     $('tabRekap').className = !token ? 'sembunyi' : (t === 'rekap' ? 'aktif' : '');
     $('panelDaftar').className = t === 'rekap' ? 'sembunyi' : '';
+    $('wadahDaftarCari').className = t === 'rekap' ? 'sembunyi' : '';
     $('panelRekap').className = t === 'rekap' ? '' : 'sembunyi';
     if (t !== 'rekap') renderDaftar();
   }
-  $('tabSudah').onclick = function(){ setTab('sudah'); };
+  $('tabSudah').onclick = function(){ daftarKehadiranPenuh = false; setTab('sudah'); };
+  $('daftarCari').oninput = renderDaftar;
   $('tabBelum').onclick = function(){ setTab('belum'); };
   $('tabRekap').onclick = function(){ setTab('rekap'); };
   $('cari').oninput = renderCari;
@@ -2009,6 +2039,7 @@
       b.classList.toggle('aktif', aktif);
       if (aktif) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
     });
+    if (nama === 'absensi' && daftarKehadiranPenuh) { daftarKehadiranPenuh = false; renderDaftar(); }
     window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll('.nav-bawah button'), function(b){
