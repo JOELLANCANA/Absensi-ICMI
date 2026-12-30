@@ -1937,7 +1937,7 @@
         esc(absen.status === 'Diwakilkan' ? 'Diwakilkan oleh ' + (String(absen.pewakil || '').trim() || '-') : 'Hadir') + '</span>';
       return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small>' + chip + '</div>' +
         '<button class="kecil" data-sertifikat="' + p.id + '"' + (j.buka ? '' : ' disabled') + '>Generate Sertifikat</button></div>';
-    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan di daftar yang sudah absensi. Silakan absensi terlebih dahulu.</p>';
+    }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan di daftar yang sudah absensi. Yang belum absensi wajib absensi dulu, baru dapat download/generate sertifikat.</p>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-sertifikat]'), function(b){
       b.onclick = function(){
         var p = state.peserta.filter(function(x){ return x.id === Number(b.getAttribute('data-sertifikat')); })[0];
@@ -1948,7 +1948,7 @@
   function generateSertifikat(p, btn){
     var j = jendelaSertifikat();
     if (!j.buka) { pesan(j.pesan, false); return; }
-    if (!bolehSertifikat(p)) { pesan('Nama ini belum absensi, tidak dapat generate sertifikat.', false); return; }
+    if (!bolehSertifikat(p)) { pesan('Nama ini belum absensi. Wajib absensi dulu, baru dapat download/generate sertifikat.', false); return; }
     btn.disabled = true;
     // URL thumbnail Drive me-redirect tanpa header CORS sehingga gambar
     // crossOrigin gagal dimuat browser; ubah ke URL langsung lh3 yang
