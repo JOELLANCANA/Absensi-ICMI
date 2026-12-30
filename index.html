@@ -130,8 +130,6 @@
   #posterCetak{display:none}
   .baris-login-admin{text-align:center}
   .baris-login-admin button{width:auto;min-height:44px;padding:10px 22px;font-size:.92rem;margin:0}
-  #btnToggleSertifikat{min-height:60px;font-size:1.05rem}
-  #btnToggleSertifikat.tertutup{background:var(--merah)}
   .status-sertifikat{font-weight:700;margin:10px 0 0}
   button.btn-kartu{background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00}
   #kanvasKartu{width:min(100%,360px);height:auto;display:block;margin:12px auto;border:1px solid var(--garis);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
@@ -343,11 +341,8 @@
       <label>atau link template gambar A4 landscape</label><input id="stTemplateUrl" placeholder="https://…">
       <label>Judul kegiatan</label><input id="stJudul" placeholder="mis. Musyawarah Wilayah VIII ICMI Aceh">
       <label>Tanggal kegiatan</label><input type="date" id="stTanggal">
-      <label>Generate dibuka (mulai)</label><input type="datetime-local" id="stMulai">
-      <label>Generate ditutup (selesai)</label><input type="datetime-local" id="stSelesai">
-      <p class="status-sertifikat" id="statusSertifikatAdmin">Status generator: memuat…</p>
-      <button type="button" id="btnToggleSertifikat" class="tertutup">🔴 Generator Sertifikat: DITUTUP — Ketuk untuk Membuka</button>
-      <p style="color:var(--redup);margin:8px 0 0">Peserta hanya dapat generate sertifikat bila generator <b>dibuka</b> dengan tombol di atas dan berada dalam kurun waktu yang diatur (bila diisi).</p>
+      <p class="status-sertifikat" id="statusSertifikatAdmin">Status generator: selalu terbuka.</p>
+      <p style="color:var(--redup);margin:8px 0 0">Generator sertifikat <b>selalu terbuka otomatis</b> tanpa buka/tutup dan tanpa batas waktu. Hanya peserta yang <b>sudah absensi</b> yang dapat generate sertifikat.</p>
       <button type="button" id="btnStSimpan">Simpan Pengaturan Sertifikat</button>
       <button type="button" id="btnLogout" class="abu">Keluar Admin</button>
     </div>
@@ -1870,16 +1865,31 @@
 
   // ---- Generator Sertifikat ----
   var sertifikatTerpilih = null;
+  // Kelayakan sertifikat: peserta yang sudah absensi pada tanggal
+  // kegiatan (mis. kemarin), bukan hanya yang absensi hari ini.
+  // Daftar absensi tanggal kegiatan dimuat sekali dari backend.
+  var petaAbsenSertifikat = null, tanggalAbsenSertifikat = '';
+  function bolehSertifikat(p){
+    return !!(p && (p.hadir || (petaAbsenSertifikat && petaAbsenSertifikat[p.id])));
+  }
+  function muatAbsenSertifikat(){
+    if (!state || !state.sertifikat) return;
+    var tgl = state.sertifikat.tanggal_kegiatan || '';
+    if (!tgl || tgl === state.tanggal) { petaAbsenSertifikat = {}; tanggalAbsenSertifikat = tgl; return; }
+    if (tanggalAbsenSertifikat === tgl && petaAbsenSertifikat) return;
+    tanggalAbsenSertifikat = tgl;
+    apiGet({action:'state', tanggal:tgl}).then(function(d){
+      petaAbsenSertifikat = {};
+      (d.peserta || []).forEach(function(p){
+        if (p.hadir) petaAbsenSertifikat[p.id] = { status:p.status, pewakil:p.pewakil, waktu:p.waktu };
+      });
+      renderCariSertifikat();
+    }).catch(function(){ tanggalAbsenSertifikat = ''; });
+  }
   function jendelaSertifikat(){
     var st = (state && state.sertifikat) || {};
-    var sekarang = new Date();
-    var mulai = parseWaktuJakarta(st.mulai);
-    var selesai = parseWaktuJakarta(st.selesai);
-    if (!st.aktif) return { buka:false, pesan:'Generator sertifikat belum dibuka admin.' };
-    if (!st.template_url) return { buka:false, pesan:'Generator sertifikat belum dibuka admin (template belum dipasang).' };
-    if (mulai && sekarang < mulai) return { buka:false, pesan:'Generator sertifikat dibuka ' + tanggalPukulWIB(mulai) + ' dan ditutup ' + (selesai ? tanggalPukulWIB(selesai) : '-') + '.' };
-    if (selesai && sekarang > selesai) return { buka:false, pesan:'Generator sertifikat sudah ditutup ' + tanggalPukulWIB(selesai) + '.' };
-    return { buka:true, pesan:'Generator sertifikat dibuka sampai ' + (selesai ? tanggalPukulWIB(selesai) : 'waktu yang ditentukan admin') + '. Hanya nama yang sudah absensi yang dapat generate.' };
+    if (!st.template_url) return { buka:false, pesan:'Template sertifikat belum dipasang. Hubungi admin.' };
+    return { buka:true, pesan:'Generator sertifikat selalu terbuka. Semua peserta yang sudah absensi dapat generate dan mengunduh sertifikat kapan saja.' };
   }
   function renderSertifikat(){
     if (!state) return;
@@ -1891,18 +1901,12 @@
     state.peserta.forEach(function(p){ if (units.indexOf(p.unit) < 0) units.push(p.unit); });
     sel.innerHTML = '<option value="">Semua unit</option>' + units.map(function(u){ return '<option>' + esc(u) + '</option>'; }).join('');
     sel.value = nilai;
+    muatAbsenSertifikat();
     // isi form admin dari pengaturan tersimpan
     if (token) {
       if (document.activeElement !== $('stJudul')) $('stJudul').value = st.judul_kegiatan || '';
       if (document.activeElement !== $('stTanggal')) $('stTanggal').value = st.tanggal_kegiatan || '';
-      if (document.activeElement !== $('stMulai')) $('stMulai').value = st.mulai || '';
-      if (document.activeElement !== $('stSelesai')) $('stSelesai').value = st.selesai || '';
-      var btnToggle = $('btnToggleSertifikat');
-      btnToggle.className = st.aktif ? '' : 'tertutup';
-      btnToggle.textContent = st.aktif
-        ? '🟢 Generator Sertifikat: DIBUKA — Ketuk untuk Menutup'
-        : '🔴 Generator Sertifikat: DITUTUP — Ketuk untuk Membuka';
-      $('statusSertifikatAdmin').textContent = 'Status generator: ' + (st.aktif ? 'DIBUKA (peserta dapat generate dalam kurun waktu yang diatur).' : 'DITUTUP (peserta belum dapat generate).');
+      $('statusSertifikatAdmin').textContent = 'Status generator: SELALU TERBUKA otomatis untuk peserta yang sudah absensi (tanpa buka/tutup, tanpa batas waktu).';
       if ($('statusTemplate').textContent.indexOf('Peringatan') < 0) $('statusTemplate').textContent = st.template_url ? 'Template terpasang (A4 landscape).' : 'Belum ada template.';
     }
     renderCariSertifikat();
@@ -1919,11 +1923,19 @@
       $('hasilSertifikat').innerHTML = '<p style="color:var(--redup)">' + (q ? 'Ketik minimal 2 huruf, atau pilih unit.' : 'Pilih unit, nama yang sudah absensi akan muncul.') + '</p>';
       return;
     }
+    if (!petaAbsenSertifikat && state.sertifikat && state.sertifikat.tanggal_kegiatan &&
+        state.sertifikat.tanggal_kegiatan !== state.tanggal) {
+      $('hasilSertifikat').innerHTML = '<p style="color:var(--redup)">Memuat daftar peserta yang sudah absensi…</p>';
+      return;
+    }
     var cocok = state.peserta.filter(function(p){
-      return p.hadir && (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
+      return bolehSertifikat(p) && (!q || p.nama.toLowerCase().indexOf(q) >= 0) && (!unit || p.unit === unit);
     }).slice(0, unit ? 100 : 20);
     $('hasilSertifikat').innerHTML = cocok.length ? cocok.map(function(p){
-      return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small>' + chipStatus(p) + '</div>' +
+      var absen = p.hadir ? p : (petaAbsenSertifikat[p.id] || {});
+      var chip = '<span class="label-status' + (absen.status === 'Diwakilkan' ? ' diwakilkan' : '') + '">' +
+        esc(absen.status === 'Diwakilkan' ? 'Diwakilkan oleh ' + (String(absen.pewakil || '').trim() || '-') : 'Hadir') + '</span>';
+      return '<div class="hasil"><div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small>' + chip + '</div>' +
         '<button class="kecil" data-sertifikat="' + p.id + '"' + (j.buka ? '' : ' disabled') + '>Generate Sertifikat</button></div>';
     }).join('') : '<p style="color:var(--redup)">Nama tidak ditemukan di daftar yang sudah absensi. Silakan absensi terlebih dahulu.</p>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-sertifikat]'), function(b){
@@ -1936,7 +1948,7 @@
   function generateSertifikat(p, btn){
     var j = jendelaSertifikat();
     if (!j.buka) { pesan(j.pesan, false); return; }
-    if (!p.hadir) { pesan('Nama ini belum absensi, tidak dapat generate sertifikat.', false); return; }
+    if (!bolehSertifikat(p)) { pesan('Nama ini belum absensi, tidak dapat generate sertifikat.', false); return; }
     btn.disabled = true;
     // URL thumbnail Drive me-redirect tanpa header CORS sehingga gambar
     // crossOrigin gagal dimuat browser; ubah ke URL langsung lh3 yang
@@ -2048,16 +2060,7 @@
     if (!token) return;
     aksiAdmin({ action:'sertifikat_simpan', template_url:$('stTemplateUrl').value.trim(),
       judul_kegiatan:$('stJudul').value, tanggal_kegiatan:$('stTanggal').value,
-      mulai:$('stMulai').value, selesai:$('stSelesai').value, aktif:!!(state && state.sertifikat && state.sertifikat.aktif) });
-  };
-  $('btnToggleSertifikat').onclick = function(){
-    if (!token || !state) return;
-    var bukaBaru = !(state.sertifikat && state.sertifikat.aktif);
-    var btn = $('btnToggleSertifikat'); btn.disabled = true;
-    aksiAdmin({ action:'sertifikat_buka_tutup', aktif:bukaBaru }).then(function(d){
-      btn.disabled = false;
-      if (d && d.ok) pesan(bukaBaru ? 'Generator sertifikat dibuka untuk peserta.' : 'Generator sertifikat ditutup.', true);
-    });
+      mulai:'', selesai:'', aktif:true });
   };
   $('btnStUpload').onclick = function(){
     if (!token) return;
