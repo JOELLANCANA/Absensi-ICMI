@@ -258,7 +258,7 @@
 
 
   <section class="kartu">
-    <h2>Daftar Kehadiran Hari Ini</h2>
+    <h2 id="judulDaftarKehadiran">Daftar Kehadiran Peserta</h2>
     <div class="tab">
       <button id="tabSudah" class="aktif" type="button">Sudah Absensi</button>
       <button id="tabBelum" type="button">Belum Absensi</button>
@@ -537,7 +537,7 @@
     apiGet({action:'state'}).then(function(d){
       if (!d.ok) throw new Error(d.error || 'Gagal memuat data');
       if (d.sekarang) selisihJamServer = new Date(d.sekarang).getTime() - Date.now();
-      state = d; backendKonfirmasiAda = !!d.konfirmasi; backendKomisiAda = !!d.komisi; render(); tandaiTerhubung(); jadwalkanPolling(5000);
+      state = d; backendKonfirmasiAda = !!d.konfirmasi; backendKomisiAda = !!d.komisi; render(); muatAbsenSertifikat(); tandaiTerhubung(); jadwalkanPolling(5000);
     }).catch(function(e){ pesan('Gagal terhubung ke backend: ' + e.message, false); });
   }
   // ---- Real-time: polling ringkas 5 detik (tab terlihat saja) ----
@@ -585,7 +585,10 @@
     state.peserta.forEach(function(p){
       if (absenBerjalan[p.id]) return; // optimistis belum dikonfirmasi, jangan ditimpa
       var h = peta[p.id];
-      p.hadir = !!h; p.status = h ? h.status : ''; p.waktu = h ? h.waktu : ''; p.pewakil = h ? h.pewakil : '';
+      var acara = (!h && typeof petaAbsenSertifikat !== 'undefined' && petaAbsenSertifikat) ? petaAbsenSertifikat[p.id] : null;
+      if (h) { p.hadir = true; p.status = h.status; p.waktu = h.waktu; p.pewakil = h.pewakil; p.tanggal_absen = d.tanggal; }
+      else if (acara) { p.hadir = true; p.status = acara.status; p.waktu = acara.waktu; p.pewakil = acara.pewakil; p.tanggal_absen = tanggalAbsenSertifikat; }
+      else { p.hadir = false; p.status = ''; p.waktu = ''; p.pewakil = ''; p.tanggal_absen = ''; }
     });
     // Ringkasan hitung lokal (termasuk optimistis yang sedang berjalan)
     var sudah = state.peserta.filter(function(p){ return p.hadir; }).length;
@@ -753,6 +756,9 @@
   }
   function render(){
     $('tanggalHariIni').textContent = formatTanggalWIB(state.tanggal);
+    var tglAcara = state.sertifikat && state.sertifikat.tanggal_kegiatan;
+    $('judulDaftarKehadiran').textContent = 'Daftar Kehadiran Peserta' +
+      (tglAcara ? ' — ' + formatTanggalWIB(tglAcara) : '');
     $('angkaSudah').textContent = state.ringkasan.sudah;
     $('angkaBelum').textContent = state.ringkasan.belum;
     $('angkaTotal').textContent = state.ringkasan.total;
@@ -787,7 +793,7 @@
     $('hasilCari').innerHTML = cocok.length ? cocok.map(function(p){
       var isi = '<div class="info"><b>' + esc(p.nama) + '</b><small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div>';
       if (p.hadir) {
-        isi += '<span style="font-weight:700">' + chipStatus(p) + ' <span style="color:var(--hijau)">' + esc(formatWaktuLengkap(p.waktu)) + '</span></span>' +
+        isi += '<span style="font-weight:700">' + chipStatus(p) + ' <span style="color:var(--hijau)">' + esc(formatWaktuLengkap(p.waktu, p.tanggal_absen)) + '</span></span>' +
           '<button type="button" class="kecil btn-kartu" data-kartu="' + p.id + '">🪪 Download Kartu Peserta</button>';
       } else {
         isi += '<div class="opsi-kehadiran"><p class="tanya">Catat kehadiran sebagai:</p>' +
@@ -884,11 +890,11 @@
       belum: state.peserta.length - sudah, total: state.peserta.length };
   }
   function barisPeserta(p, admin, tampilKartu){
-    var kanan = p.hadir ? chipStatus(p) + ' ' + esc(formatWaktuLengkap(p.waktu)) : '';
+    var kanan = p.hadir ? chipStatus(p) + ' ' + esc(formatWaktuLengkap(p.waktu, p.tanggal_absen)) : '';
     var aksi = '';
     if (tampilKartu && p.hadir)
       aksi += '<button class="kecil btn-kartu" data-kartu="' + p.id + '">🪪 Kartu Peserta</button>';
-    if (admin && p.hadir) aksi += '<button class="kecil merah" data-batal="' + p.id + '">Batalkan</button>';
+    if (admin && p.hadir && (!p.tanggal_absen || p.tanggal_absen === state.tanggal)) aksi += '<button class="kecil merah" data-batal="' + p.id + '">Batalkan</button>';
     if (aksi) kanan += '<div class="aksi-baris" style="margin-top:6px">' + aksi + '</div>';
     return '<li><div>' + esc(p.nama) + '<small>' + esc(p.jabatan) + ' — ' + esc(p.unit) + '</small></div><div>' + kanan + '</div></li>';
   }
@@ -1883,7 +1889,17 @@
       (d.peserta || []).forEach(function(p){
         if (p.hadir) petaAbsenSertifikat[p.id] = { status:p.status, pewakil:p.pewakil, waktu:p.waktu };
       });
-      renderCariSertifikat();
+      // Daftar Sudah Absensi + angka menampilkan kehadiran tanggal
+      // acara (kemarin), tidak reset mengikuti tanggal hari ini.
+      state.peserta.forEach(function(p){
+        var acara = petaAbsenSertifikat[p.id];
+        if (acara && !p.hadir) {
+          p.hadir = true; p.status = acara.status; p.waktu = acara.waktu;
+          p.pewakil = acara.pewakil; p.tanggal_absen = tgl;
+        }
+      });
+      hitungUlangRingkasan();
+      render();
     }).catch(function(){ tanggalAbsenSertifikat = ''; });
   }
   function jendelaSertifikat(){
