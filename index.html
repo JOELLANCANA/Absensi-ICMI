@@ -102,6 +102,11 @@
   #barUnduhSertifikat{position:sticky;top:8px;z-index:20;background:rgba(255,253,244,.97);border:3px solid var(--emas);border-radius:16px;padding:12px;margin-top:16px;box-shadow:0 8px 24px rgba(4,61,42,.25)}
   #barUnduhSertifikat .judul-unduh{font-weight:900;color:var(--hijau-pekat);font-size:1.05rem;margin:0 0 4px;text-align:center}
   #btnUnduhSertifikat{min-height:64px;font-size:1.15rem;font-weight:900;background:linear-gradient(180deg,var(--emas-terang),var(--emas));color:#231a00;border:2px solid #8a6d00;box-shadow:0 4px 14px rgba(201,162,39,.45)}
+  .baris-unduh-sertifikat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .baris-unduh-sertifikat button{min-height:64px;font-size:1.1rem;font-weight:900;margin-top:10px}
+  #btnUnduhSertifikatPdf{background:linear-gradient(180deg,#b91c1c,#7f1d1d);color:#fff;border:2px solid #450a0a}
+  #btnUnduhSertifikatJpg{background:linear-gradient(180deg,#0a7a55,var(--hijau-pekat));color:#fff;border:2px solid var(--hijau-pekat)}
+  .petunjuk-unduh{text-align:center;color:var(--redup);font-weight:700;margin:8px 0 0}
   #btnPrintSertifikat{min-height:50px}
   #sertifikatCetak{display:none}
   .status-realtime{text-align:center;font-size:12px;color:var(--redup);margin:2px 0 10px}
@@ -365,6 +370,11 @@
     <div id="hasilSertifikat"></div>
     <div id="barUnduhSertifikat" class="sembunyi">
       <p class="judul-unduh">✅ Sertifikat Anda sudah jadi</p>
+      <p class="petunjuk-unduh">Pilih format unduhan:</p>
+      <div class="baris-unduh-sertifikat">
+        <button type="button" id="btnUnduhSertifikatPdf">⬇ UNDUH PDF</button>
+        <button type="button" id="btnUnduhSertifikatJpg">⬇ UNDUH JPG</button>
+      </div>
       <button type="button" id="btnUnduhSertifikat">⬇ UNDUH SERTIFIKAT (PNG)</button>
       <button type="button" id="btnPrintSertifikat" class="abu">🖨 Print Sertifikat A4 Landscape</button>
     </div>
@@ -2041,30 +2051,94 @@
       kanvas.style.display = 'block';
       sertifikatTerpilih = p;
       $('barUnduhSertifikat').className = '';
-      pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat, unduhan dimulai. Bila tidak terunduh otomatis, ketuk tombol UNDUH SERTIFIKAT di atas pratinjau.' + peringatan, true);
+      pesan('Sertifikat A4 landscape ' + p.nama + ' selesai dibuat. Pilih tombol UNDUH PDF atau UNDUH JPG di atas pratinjau.' + peringatan, true);
       // Gulir ke tombol unduh di atas pratinjau (setelah pesan, yang menggulir ke atas).
       var barUnduh = $('barUnduhSertifikat');
       setTimeout(function(){
         window.scrollTo(0, barUnduh.getBoundingClientRect().top + window.pageYOffset - 8);
       }, 350);
-      // Langsung unduh PNG begitu generate selesai; tombol Unduh tetap ada
-      // untuk unduh ulang / bila browser HP menahan unduhan otomatis.
-      unduhSertifikat();
+      // Generate selesai: tombol PDF/JPG/PNG besar langsung tampil di atas
+      // pratinjau agar peserta memilih format unduhannya.
     };
     img.src = kandidat[0];
   }
   $('sertCari').oninput = renderCariSertifikat;
   $('sertUnit').onchange = renderCariSertifikat;
-  function unduhSertifikat(){
-    if (!sertifikatTerpilih) return;
-    var a = document.createElement('a');
-    a.href = $('kanvasSertifikat').toDataURL('image/png');
-    a.download = 'sertifikat-' + sertifikatTerpilih.nama.replace(/[^\w]+/g, '-') + '.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  function namaFileSertifikat(ext){
+    return 'sertifikat-' + sertifikatTerpilih.nama.replace(/[^\w]+/g, '-') + '.' + ext;
   }
-  $('btnUnduhSertifikat').onclick = unduhSertifikat;
+  function unduhBlobSertifikat(blob, nama){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = nama;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+  function unduhSertifikat(format){
+    if (!sertifikatTerpilih) return;
+    var kanvas = $('kanvasSertifikat');
+    if (format === 'jpg') {
+      kanvas.toBlob(function(blob){
+        if (blob) unduhBlobSertifikat(blob, namaFileSertifikat('jpg'));
+      }, 'image/jpeg', 0.92);
+      return;
+    }
+    if (format === 'pdf') { unduhSertifikatPdf(kanvas); return; }
+    kanvas.toBlob(function(blob){
+      if (blob) unduhBlobSertifikat(blob, namaFileSertifikat('png'));
+    }, 'image/png');
+  }
+  // PDF A4 landscape (297x210mm) tanpa pustaka luar: gambar JPG sertifikat
+  // ditanam utuh memenuhi satu halaman PDF.
+  function unduhSertifikatPdf(kanvas){
+    var dataJpg = kanvas.toDataURL('image/jpeg', 0.92);
+    var b64 = dataJpg.split(',')[1];
+    var bin = atob(b64), jpg = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+    var W = kanvas.width, H = kanvas.height;
+    var lebarPt = 841.89, tinggiPt = 595.28; // A4 landscape
+    var isi = 'q ' + lebarPt + ' 0 0 ' + tinggiPt + ' 0 0 cm /Im0 Do Q';
+    var objek = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + lebarPt + ' ' + tinggiPt + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>',
+      null, // gambar
+      null  // isi halaman
+    ];
+    var enc = new TextEncoder();
+    var bagian = [], posisi = 0, offset = [0];
+    function tambah(data){
+      var b = (typeof data === 'string') ? enc.encode(data) : data;
+      bagian.push(b); posisi += b.length;
+    }
+    tambah('%PDF-1.4\n');
+    for (var n = 1; n <= 5; n++) {
+      offset[n] = posisi;
+      tambah(n + ' 0 obj\n');
+      if (n === 4) {
+        tambah('<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + H +
+          ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+        tambah(jpg);
+        tambah('\nendstream\n');
+      } else if (n === 5) {
+        tambah('<< /Length ' + isi.length + ' >>\nstream\n' + isi + '\nendstream\n');
+      } else {
+        tambah(objek[n - 1] + '\n');
+      }
+      tambah('endobj\n');
+    }
+    var awalXref = posisi;
+    var xref = 'xref\n0 6\n0000000000 65535 f \n';
+    for (var m = 1; m <= 5; m++) {
+      xref += ('0000000000' + offset[m]).slice(-10) + ' 00000 n \n';
+    }
+    xref += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + awalXref + '\n%%EOF';
+    tambah(xref);
+    unduhBlobSertifikat(new Blob(bagian, { type:'application/pdf' }), namaFileSertifikat('pdf'));
+  }
+  $('btnUnduhSertifikat').onclick = function(){ unduhSertifikat('png'); };
+  $('btnUnduhSertifikatJpg').onclick = function(){ unduhSertifikat('jpg'); };
+  $('btnUnduhSertifikatPdf').onclick = function(){ unduhSertifikat('pdf'); };
   $('btnPrintSertifikat').onclick = function(){
     if (!sertifikatTerpilih) return;
     $('sertifikatCetak').innerHTML = '<img src="' + $('kanvasSertifikat').toDataURL('image/png') + '">';
